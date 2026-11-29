@@ -1,19 +1,22 @@
 import {openDialog,closeDialog} from './dialog-motion.js';
 import {mountPasswordRecovery} from './password-recovery.js';
 import {initUIMotion,motionRemove} from './ui-motion.js';
+import {requestSecurityCode} from './otp.js';
+import {initVideoInteractions,videoEntrance,renderFlowDiagram} from './video-interactions.js';
 initUIMotion(document);
+initVideoInteractions(document,{onSearch:query=>navigateSchool('search',{query})});
 import {mountClassroomPermissions} from './classroom-permissions.js';
 import {mountAccountProviders} from './account-providers.js';
 import {sanitizeHtml,stripHtml} from './rich-html.js';
 import { cloud } from "./cloud.js";
 import { mountProviderLogin } from "./firebase-auth.js";
-import { initConnectivityGuard } from "./connectivity.js?v=0.41.1";
-import {summarize,exportBroadcast} from './broadcast.js?v=0.41.1';
-import {mountMailboxes} from './mailboxes.js?v=0.41.1';
-import {mountMailTest} from './mail-test.js?v=0.41.1';
-import { portals, portalRole } from "./portal.js?v=0.41.1";
-import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.41.1";
-import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.41.1';
+import { initConnectivityGuard } from "./connectivity.js?v=0.42.0";
+import {summarize,exportBroadcast} from './broadcast.js?v=0.42.0';
+import {mountMailboxes} from './mailboxes.js?v=0.42.0';
+import {mountMailTest} from './mail-test.js?v=0.42.0';
+import { portals, portalRole } from "./portal.js?v=0.42.0";
+import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.42.0";
+import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.42.0';
 import {lineIcon,bindIconMotion} from './interface-icons.js';
 import {isAppWindow,pwaDisplayModes} from './pwa.js';
 import {notify,confirmAction,promptLink} from './feedback.js';
@@ -141,7 +144,7 @@ window.addEventListener('operation-start',()=>{pendingOperations++;let el=docume
 window.addEventListener('operation-end',()=>{pendingOperations=Math.max(0,pendingOperations-1);const el=document.querySelector('#operation-progress');if(el&&!pendingOperations)el.hidden=true;});
 let operationNoticeTimer;
 window.addEventListener('operation-result',event=>{
- if(['/login','/auth/firebase','/logout'].includes(event.detail.path))return;
+ if(['/login','/auth/firebase','/logout','/account/password'].includes(event.detail.path))return;
  if(event.detail.ok&&event.detail.deleted){toast('所選項目已刪除。','success',{presentation:'dialog',title:'刪除成功'});return;}
  if(event.detail.ok){clearTimeout(operationNoticeTimer);operationNoticeTimer=setTimeout(()=>toast('操作完成'),400);}
  else toast(event.detail.message||'操作失敗','error');
@@ -193,6 +196,10 @@ function toast(message, tone = "success", options = {}) {
   notify(message,tone,options);
 }
 
+function changePasswordWithApproval(payload){
+ return requestSecurityCode({action:'PASSWORD_CHANGE',payload,title:'確認變更密碼',successMessage:'密碼已更新。',confirm:proof=>cloud.changePassword({...payload,...proof})});
+}
+
 let presenceLast=0,presenceUser=null,lastInteraction=Date.now();
 window.matchMedia('(max-width:920px)').addEventListener('change',event=>{if(event.matches)document.querySelectorAll('.nav-more[open]').forEach(menu=>menu.open=false);});
 for(const type of ['pointerdown','keydown','touchstart'])document.addEventListener(type,()=>{lastInteraction=Date.now();},{passive:true});
@@ -200,14 +207,16 @@ function syncPresence(){const id=state.session?.id;if(!id||document.visibilitySt
 setInterval(syncPresence,45000);
 document.addEventListener('visibilitychange',syncPresence);
 let previousViewKey='';
+let revealedSession=null;
 function render() {
   const key=JSON.stringify([activeRole,state.session?.id,state.sessionRestore,state.settingsOpen?state.settingsTab:'',state.adminView,state.schoolView,state.selectedId,state.editingId,state.session?.must_change_password]);
   renderContent();
   if(key===previousViewKey)return;
   previousViewKey=key;
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const view=app.querySelector('main');
-  if(typeof view?.animate==='function')view.animate([{opacity:.65},{opacity:1}],{duration:180,easing:'ease-out'});
+  const initial=Boolean(state.session&&!state.session.must_change_password&&revealedSession!==state.session.id);
+  if(initial)revealedSession=state.session.id;
+  if(view)videoEntrance(view,{initial,key});
 }
 function renderContent() {
   disposeSchool();
@@ -238,9 +247,9 @@ function renderContent() {
 window.addEventListener("session-expired",()=>{cancelSessionRestore();state.session=null;state.settingsOpen=false;state.adminView="dashboard";render();});
 window.addEventListener("password-required",()=>{if(state.session){state.session.must_change_password=true;render();}});
 function renderPasswordChange(){
- app.innerHTML=`<main class="login-shell"><header class="login-masthead"><span class="portal-emblem">704</span><span>704班級系統</span></header><div class="login-center"><section class="login-panel"><div class="login-card"><h2>請更換密碼</h2><p class="muted">${escapeHtml(state.session.name)}，此帳號需要先更換密碼才能繼續使用。</p><form id="change-password-form"><label>目前密碼<input name="current_password" type="password" autocomplete="current-password"></label><label>新密碼<input name="new_password" type="password" autocomplete="new-password"></label><label>確認新密碼<input name="confirmation" type="password" autocomplete="new-password"></label><button class="primary-button wide">儲存新密碼</button></form><button class="secondary-button wide" id="password-logout">登出</button><p id="password-message" role="status"></p></div></section></div></main>`;
+ app.innerHTML=`<main class="login-shell"><header class="login-masthead"><span class="portal-emblem">704</span><span>704班級系統</span></header><div class="login-center"><section class="login-panel"><div class="login-card"><h2>請更換密碼</h2><p class="muted">${escapeHtml(state.session.name)}，此帳號需要先更換密碼才能繼續使用。</p><form id="change-password-form"><label>目前密碼<input name="current_password" type="password" autocomplete="current-password"></label><label>新密碼<input name="new_password" type="password" autocomplete="new-password"></label><label>確認新密碼<input name="confirmation" type="password" autocomplete="new-password"></label><button type="submit" class="primary-button wide">儲存新密碼</button></form><button class="secondary-button wide" id="password-logout">登出</button><p id="password-message" role="status"></p></div></section></div></main>`;
  document.querySelector("#password-logout").addEventListener("click",()=>{cancelSessionRestore();cloud.logout();state.session=null;render();});
- document.querySelector("#change-password-form").addEventListener("submit",async event=>{event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget)),button=event.currentTarget.querySelector("button"),message=document.querySelector("#password-message");if(data.new_password!==data.confirmation){message.textContent="兩次輸入的新密碼不相同";return;}button.disabled=true;try{const profile=await cloud.changePassword(data);state.session={...profile,name:profile.display_name};state.settingsOpen=false;state.adminView="dashboard";state.editingId=null;state.selectedId=null;state.announcements=[];state.countdowns=[];try{state.announcements=await cloud.list();state.countdowns=await cloud.countdowns();}catch(error){toast(error.message,"error");}render();toast("密碼已更新");}catch(error){message.textContent=error.message;}finally{button.disabled=false;}});
+ document.querySelector("#change-password-form").addEventListener("submit",async event=>{event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget)),button=event.currentTarget.querySelector('[type="submit"]'),message=document.querySelector("#password-message");if(data.new_password!==data.confirmation){message.textContent="兩次輸入的新密碼不相同";return;}button.disabled=true;try{const profile=await changePasswordWithApproval(data);state.session={...profile,name:profile.display_name};state.settingsOpen=false;state.adminView="dashboard";state.editingId=null;state.selectedId=null;state.announcements=[];state.countdowns=[];try{state.announcements=await cloud.list();state.countdowns=await cloud.countdowns();}catch(error){toast(error.message,"error");}render();toast("密碼已更新");}catch(error){message.textContent=error.message;}finally{button.disabled=false;}});
 }
 async function finishLogin(profile,isCurrent) {
       const sequence=sessionRestoreSequence;
@@ -398,7 +407,7 @@ function renderAccounts() {
  form.reset();form.elements.id.value=account?.id||"";
  form.elements.email.value=account?.email||"";form.elements.name.value=account?.display_name||"";form.elements.role.value=account?.role||"student";
  form.elements.disabled.checked=Boolean(account?.disabled);form.elements.must_change_password.checked=Boolean(account?.must_change_password);
- if(isAdmin){form.elements.must_add_email.checked=Boolean(account?.must_add_email);form.elements.require_change_email.checked=Boolean(account?.must_change_email);const box=document.querySelector('#admin-mailboxes'),permissionEditor=document.querySelector('#permission-editor');box.hidden=!account;permissionEditor.hidden=!account;document.querySelector('#required-email-label').hidden=!form.elements.require_change_email.checked;form.elements.must_change_email.innerHTML=account?'<option value="">請選擇</option>':'<option value="default">新建帳號的預設信箱</option>';if(account){mountMailboxes(box,account.id);cloud.school('mail-admin/'+account.id).then(rows=>{if(!dialog.open||form.elements.id.value!==account.id)return;form.elements.must_change_email.innerHTML='<option value="">請選擇</option>'+rows.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.address)}</option>`).join('');form.elements.must_change_email.value=account.must_change_email||'';}).catch(e=>toast(e.message,'error'));cloud.school('permissions/'+account.id).then(value=>{if(!dialog.open||form.elements.id.value!==account.id)return;const labels={publish:'發布公告',homework:'管理作業',grades:'管理成績',records:'學生紀錄',reports:'處理檢舉',accounts:'帳號管理',broadcast:'全員通知',chat_moderation:'聊天管理',honors:'段考英雄榜編輯與公布',board_manage:'班級留言板管理',board_reply:'班級留言板回覆',collections:'資料繳收管理'};document.querySelector('#permission-fields').innerHTML=Object.entries(value.permissions).map(([key,enabled])=>`<label class="check-option"><input type="checkbox" data-permission="${key}" ${enabled?'checked':''}>${labels[key]||key}</label>`).join('');document.querySelector('#permission-message').textContent='';}).catch(e=>document.querySelector('#permission-message').textContent=e.message);}}
+ if(isAdmin){form.elements.must_add_email.checked=Boolean(account?.must_add_email);form.elements.require_change_email.checked=Boolean(account?.must_change_email);const box=document.querySelector('#admin-mailboxes'),permissionEditor=document.querySelector('#permission-editor');box.hidden=!account;permissionEditor.hidden=!account;document.querySelector('#required-email-label').hidden=!form.elements.require_change_email.checked;form.elements.must_change_email.innerHTML=account?'<option value="">請選擇</option>':'<option value="default">新建帳號的預設信箱</option>';if(account){mountMailboxes(box,account.id,null,null,state.session.id);cloud.school('mail-admin/'+account.id).then(rows=>{if(!dialog.open||form.elements.id.value!==account.id)return;form.elements.must_change_email.innerHTML='<option value="">請選擇</option>'+rows.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.address)}</option>`).join('');form.elements.must_change_email.value=account.must_change_email||'';}).catch(e=>toast(e.message,'error'));cloud.school('permissions/'+account.id).then(value=>{if(!dialog.open||form.elements.id.value!==account.id)return;const labels={publish:'發布公告',homework:'管理作業',grades:'管理成績',records:'學生紀錄',reports:'處理檢舉',accounts:'帳號管理',broadcast:'全員通知',chat_moderation:'聊天管理',honors:'段考英雄榜編輯與公布',board_manage:'班級留言板管理',board_reply:'班級留言板回覆',collections:'資料繳收管理'};document.querySelector('#permission-fields').innerHTML=Object.entries(value.permissions).map(([key,enabled])=>`<label class="check-option"><input type="checkbox" data-permission="${key}" ${enabled?'checked':''}>${labels[key]||key}</label>`).join('');document.querySelector('#permission-message').textContent='';}).catch(e=>document.querySelector('#permission-message').textContent=e.message);}}
  form.elements.password.disabled=Boolean(account);
  document.querySelector("#reset-password-option").hidden=!account;
  document.querySelector("#person-form-title").textContent=account?"編輯帳號":"新增帳號";
@@ -511,9 +520,7 @@ function renderDashboard() {
   document.querySelectorAll('[data-school-create]').forEach(b=>b.addEventListener('click',()=>{const type=b.dataset.schoolCreate;navigateSchool(type==='homework'?'homework':'records',type);}));
   const menu=document.querySelector(".create-menu"),toggle=document.querySelector("#create-toggle"),options=document.querySelector("#create-options");
   const showMenu=value=>{if(options){options.hidden=!value;toggle.setAttribute("aria-expanded",String(value));}};
-  toggle?.addEventListener("click",()=>showMenu(true));
-  menu?.addEventListener("mouseenter",()=>showMenu(true));
-  menu?.addEventListener("mouseleave",()=>showMenu(false));
+  toggle?.addEventListener("click",()=>showMenu(options.hidden));
   menu?.addEventListener("focusout",event=>{if(!menu.contains(event.relatedTarget))showMenu(false);});
   menu?.addEventListener("keydown",event=>{if(event.key==="Escape"){showMenu(false);toggle.focus();}});
   document.querySelector("#new-activity")?.addEventListener("click",()=>{document.querySelector("#countdown-form").reset();openDialog(document.querySelector("#activity-dialog"));});
@@ -830,10 +837,11 @@ function renderStudentAccount(){
  document.querySelector('.editor-heading h1').textContent='帳號管理';
  const form=document.querySelector('#profile-form');
  form.insertAdjacentHTML('afterend','<section id="personal-mailboxes" class="editor-card"></section>');
- mountMailboxes(document.querySelector('#personal-mailboxes'),state.session.role==='admin'?state.session.id:null,async()=>{const profile=await cloud.me();state.session={...state.session,...profile,name:profile.display_name};if(!profile.must_add_email&&!profile.must_change_email){state.announcements=await cloud.list();state.countdowns=await cloud.countdowns();render();}},state.session.must_change_email);
+ document.querySelector('#personal-mailboxes').insertAdjacentHTML('afterend',renderFlowDiagram({title:'變更資料的確認流程',nodes:[{title:'提出變更',detail:'更換密碼，或新增與變更電子郵件。'},{title:'確認身分',detail:'有預設信箱：輸入郵件驗證碼；沒有主信箱：輸入目前帳號密碼。'},{title:'完成儲存',detail:'確認通過才執行。新收信地址仍需完成收信驗證。'}]}));
+ mountMailboxes(document.querySelector('#personal-mailboxes'),state.session.role==='admin'?state.session.id:null,async()=>{const profile=await cloud.me();state.session={...state.session,...profile,name:profile.display_name};if(!profile.must_add_email&&!profile.must_change_email){state.announcements=await cloud.list();state.countdowns=await cloud.countdowns();render();}},state.session.must_change_email,state.session.id);
  if(state.session.must_add_email||state.session.must_change_email)document.querySelector('#personal-mailboxes').insertAdjacentHTML('afterbegin','<p role="alert">管理員要求你先新增或變更指定的電子郵件並完成驗證。</p>');
  form.insertAdjacentHTML('afterend',`<form id="student-password" class="editor-card"><h2>變更密碼</h2><label>目前密碼<input name="current_password" type="password" autocomplete="current-password" required></label><label>新密碼<input name="new_password" type="password" autocomplete="new-password" required></label><label>確認新密碼<input name="confirmation" type="password" autocomplete="new-password" required></label><p id="student-password-message" role="status"></p><button class="primary-button" type="submit">變更密碼</button></form>`);
- document.querySelector('#student-password').addEventListener('submit',async event=>{event.preventDefault();const f=event.currentTarget,d=new FormData(f),message=document.querySelector('#student-password-message'),button=f.querySelector('button');if(d.get('new_password')!==d.get('confirmation')){message.textContent='兩次輸入的新密碼不相同';return;}button.disabled=true;try{const profile=await cloud.changePassword({current_password:d.get('current_password'),new_password:d.get('new_password')});state.session={...state.session,...profile,name:profile.display_name};f.reset();message.textContent='密碼已更新';}catch(error){message.textContent=error.message;}finally{button.disabled=false;}});
+ document.querySelector('#student-password').addEventListener('submit',async event=>{event.preventDefault();const f=event.currentTarget,d=new FormData(f),message=document.querySelector('#student-password-message'),button=f.querySelector('[type=submit]');if(d.get('new_password')!==d.get('confirmation')){message.textContent='兩次輸入的新密碼不相同';return;}button.disabled=true;try{const profile=await changePasswordWithApproval({current_password:d.get('current_password'),new_password:d.get('new_password')});state.session={...state.session,...profile,name:profile.display_name};f.reset();message.textContent='密碼已更新';}catch(error){message.textContent=error.message;}finally{button.disabled=false;}});
 }
 function renderPersonalization(){
  let avatar=state.session.avatar_url||"",theme=state.themePreview?.theme||state.session.theme||"dark";

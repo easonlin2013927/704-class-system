@@ -15,7 +15,7 @@ import {migrateEnhancements,enhancementRoutes,authorizeEnhancedSchoolRoute,publi
 import {migrateSystemCenter} from './system-center.mjs';
 import {createClassroom,markClassPresence} from './classroom.mjs';
 import {createFirebaseAuth,migrateFirebaseAuth} from './firebase-auth.mjs';
-import {createAccountEmail,migrateAccountEmail} from './account-email.mjs';
+import {createAccountEmail,migrateAccountEmail,sameAccount} from './account-email.mjs';
 const origin = process.env.ALLOWED_ORIGIN;
 if (!origin) throw new Error("ALLOWED_ORIGIN is required");
 const attempts = new Map();
@@ -50,7 +50,7 @@ await migrateBroadcast();
 await migrateMail();
 await migrateMailboxes();
 await migrateAccountEmail(db);
-await db.query("update school_mail_queue set status='cancelled',verification_code=null,action_link=null where kind='verification' and status='pending' and action_state_hash is null");
+await db.query("update school_mail_queue set status='cancelled',verification_code=null,action_link=null where kind='verification' and status='pending' and action_state_hash is null and security_code_id is null");
 await migrateMailDeliveries();
 await migrateMailEvents();
 await classroom.migrate();
@@ -93,6 +93,7 @@ const server = createServer(async (req,res) => {
  if(req.method==="GET"&&await serveProfileFile(path,res))return;
  if(path==='/public/auth-config'&&req.method==='GET')return send(200,firebaseAuth.config());
  if(path==='/auth/email/password-reset/request'&&req.method==='POST')return send(202,await accountEmail.requestReset(await body(req)));
+ if(path==='/auth/email/password-reset/code/confirm'&&req.method==='POST')return send(200,await accountEmail.confirmCodeReset(await body(req)));
  if(path==='/auth/email/password-reset/confirm'&&req.method==='POST')return send(200,await accountEmail.confirmReset(await body(req)));
  if(path==='/auth/email/verify-confirm'&&req.method==='POST')return send(200,await accountEmail.confirmVerification(await body(req)));
  if(path==='/auth/firebase'&&req.method==='POST'){
@@ -132,6 +133,7 @@ const server = createServer(async (req,res) => {
  user.permissions=await permissionsFor(user);
  await db.query('update sessions704 set last_seen=now(),user_agent=case when user_agent=\'\' then $2 else user_agent end where token_hash=$1',[digest(token),String(req.headers['user-agent']||'').slice(0,500)]);
  if (path === "/logout" && req.method === "POST") { await db.query("delete from sessions704 where token_hash=$1",[digest(token)]); return send(200,{ok:true}); }
+ if(path==='/account/security-code/request'&&req.method==='POST')return send(202,await accountEmail.requestSecurityCode(user,await body(req),digest(token)));
  if(path === "/account/password" && req.method === "POST"){
  const value=await body(req);
  if(typeof value.current_password!=="string" || typeof value.new_password!=="string") fail(400,"請填寫目前密碼與新密碼");
@@ -142,6 +144,8 @@ const server = createServer(async (req,res) => {
  const currentSession=(await client.query("select expires_at='infinity'::timestamptz as remembered,firebase_user_id,firebase_email,firebase_binding_id from sessions704 where token_hash=$1 and account_id=$2 and expires_at>now()",[digest(token),user.id])).rows[0];if(!currentSession) fail(401,"登入已失效，請重新登入");
  const account=(await client.query("select * from accounts704 where id=$1 for update",[user.id])).rows[0];
  if(!account || account.disabled) fail(401,"帳戶已失效，請重新登入");
+ if(value.new_password.length<8||value.new_password.length>256)fail(400,"新密碼須為 8 至 256 個字元");
+ if(!await accountEmail.consumeSecurityCode(client,user,'PASSWORD_CHANGE',value,value,digest(token))){await client.query("commit");fail(400,"驗證碼錯誤、過期或已使用，請重新寄送");}
  if(!await verify(value.current_password,account.password_hash)) fail(400,"目前密碼不正確");
  if(await verify(value.new_password,account.password_hash)) fail(400,"新密碼必須與目前密碼不同");
  await client.query("update accounts704 set password_hash=$1,must_change_password=false where id=$2",[await hash(value.new_password),user.id]);
@@ -165,15 +169,15 @@ const server = createServer(async (req,res) => {
  if(path==='/school/mail-address'&&req.method==='POST'){const b=await body(req),box=(await listMailboxes(user)).find(x=>x.address===String(b.address||'').trim().toLowerCase());if(!box)fail(404,'請先新增通知信箱');return send(202,await accountEmail.requestVerification(user,box.id));}
  if(path==='/school/mail-verify'&&req.method==='POST')fail(410,'請使用 郵件中的驗證連結');
  if(path==='/school/mailboxes'&&req.method==='GET')return send(200,await listMailboxes(user));
- if(path==='/school/mailboxes'&&req.method==='POST'){const b=await body(req);return send(201,await createMailbox(user,b.address));}
+ if(path==='/school/mailboxes'&&req.method==='POST'){const b=await body(req);return send(201,await accountEmail.securityMutation(user,'MAILBOX_CREATE',{address:b.address},b,digest(token),client=>createMailbox(user,b.address,user.id,client,true)));}
  const mailboxMatch=path.match(/^\/school\/mailboxes\/([0-9a-f-]{36})$/i);
- if(mailboxMatch&&req.method==='PATCH'){const b=await body(req);return send(200,await updateMailbox(user,mailboxMatch[1],b.address));}
+ if(mailboxMatch&&req.method==='PATCH'){const b=await body(req);return send(200,await (async()=>{const box=(await db.query('select account_id from school_mailboxes where id=$1',[mailboxMatch[1]])).rows[0];return box?.account_id===user.id?accountEmail.securityMutation(user,'MAILBOX_UPDATE',{id:mailboxMatch[1],address:b.address},b,digest(token),client=>updateMailbox(user,mailboxMatch[1],b.address,client,true)):updateMailbox(user,mailboxMatch[1],b.address);})());}
  if(mailboxMatch&&req.method==='DELETE')return send(200,await deleteMailbox(user,mailboxMatch[1]));
  if(path==='/school/mailbox-request'&&req.method==='POST'){const b=await body(req);return send(202,await accountEmail.requestVerification(user,b.id));}
  if(path==='/school/mailbox-confirm'&&req.method==='POST')fail(410,'請使用 郵件中的驗證連結');
  const adminMailboxMatch=path.match(/^\/school\/mail-admin\/([0-9a-f-]{36})$/i);
   if(adminMailboxMatch&&req.method==='GET'){if(!user.permissions.accounts)fail(403,'此帳號沒有帳號管理權限');return send(200,await listMailboxes({...user,role:'admin'},adminMailboxMatch[1]));}
- if(adminMailboxMatch&&req.method==='POST'){if(user.role!=='admin')fail(403,'僅限管理員');const b=await body(req);return send(201,await createMailbox(user,b.address,adminMailboxMatch[1]));}
+ if(adminMailboxMatch&&req.method==='POST'){if(user.role!=='admin')fail(403,'僅限管理員');const b=await body(req);return send(201,await (sameAccount(adminMailboxMatch[1],user.id)?accountEmail.securityMutation(user,'MAILBOX_CREATE',{address:b.address},b,digest(token),client=>createMailbox(user,b.address,user.id,client,true)):createMailbox(user,b.address,adminMailboxMatch[1])));}
   if(path==='/school/mail-tests'&&req.method==='POST'){if(!user.permissions.site_settings)fail(403,'此帳號沒有網站設定權限');return send(202,await createMailTest({...user,role:'admin'}));}
   if(path==='/school/mail-test-latest'&&req.method==='GET'){if(!user.permissions.site_settings)fail(403,'此帳號沒有網站設定權限');return send(200,await latestMailTest({...user,role:'admin'}));}
  const mailTestMatch=path.match(/^\/school\/mail-tests\/([0-9a-f-]{36})$/i);
@@ -250,6 +254,7 @@ const server = createServer(async (req,res) => {
  if(accountMatch && ["PATCH","DELETE"].includes(req.method)) {
  if(!user.permissions.accounts || (req.method==="DELETE"&&user.role!=="admin")) fail(403,"沒有管理此帳號的權限");
  const value=req.method==="PATCH"?await body(req):{};
+ if(sameAccount(accountMatch[1],user.id)&&value.reset_password)fail(400,"請透過帳戶設定變更自己的密碼");
  const client=await db.connect();
  try{
  await client.query("begin");
@@ -345,7 +350,7 @@ const server = createServer(async (req,res) => {
  } catch(error) {
  if (!error.status) console.error("API/database operation failed");
  if(res.headersSent)res.destroy(error);
- else send(error.status || 503,{message:error.status ? error.message : "服務暫時無法使用，請稍後再試",...(error.code==="PASSWORD_CHANGE_REQUIRED"?{code:error.code}:{})});
+ else send(error.status || 503,{message:error.status ? error.message : "服務暫時無法使用，請稍後再試",...(["PASSWORD_CHANGE_REQUIRED","SECURITY_CODE_LOCKED","SECURITY_CODE_INVALID"].includes(error.code)?{code:error.code}:{})});
  }
 });
 server.requestTimeout=30000;

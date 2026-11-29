@@ -12,8 +12,23 @@
 
 預設黑白主題與其他可選主題共用元件行為。軟木留言牆、頒獎台金銀銅、主題預覽及登入供應商標誌保留原有配色。滑鼠懸停效果限定支援 hover 的裝置；減少動畫設定停用新增轉換。
 
-後續動態補強亦由本專案自行撰寫：CSS 環形載入、按鈕高光與按壓深度、輸入框焦點內光。GitHub 專案按鈕重用既有 `github-logo.svg`。畫面切換使用 Web Animations API 的 180ms 淡入，依畫面識別碼決定是否播放。
+後續動態補強亦由本專案自行撰寫：CSS 環形載入、按鈕高光與按壓深度、輸入框焦點內光。GitHub 專案按鈕重用既有 `github-logo.svg`。畫面切換使用 Web Animations API，依畫面識別碼決定是否播放；目前功能切換為 220ms 交叉淡入。
 
 對話框透過共用 `openDialog`／`closeDialog` 控制 180ms 進退場，背景模糊由 0px 轉換到 5px；Escape 與 dialog 表單提交也保留退場動畫。刪除確認、成功圓圈勾勾及新增連結輸入窗沿用共用提示框，不依賴瀏覽器原生 confirm／prompt。這些元件延續 [Uiverse](https://uiverse.io/) 的短動畫、細邊線與狀態回饋方向，程式碼由本專案自行撰寫。
 
 全站補強參考 Uiverse 的 [Buttons](https://uiverse.io/buttons)、[Inputs](https://uiverse.io/inputs)、[Checkboxes](https://uiverse.io/checkboxes)、[Switches](https://uiverse.io/switches)、[Cards](https://uiverse.io/cards)、[Loading UI](https://uiverse.io/ui/loading-ui) 與 [Tooltips](https://uiverse.io/ui/tooltip-ui) 分類，自行實作 `src/ui-motion.js` 與 `src/feature-motion.js`。前者負責共用進退場、忙碌狀態與控制項，後者負責依資料識別碼保留留言／聊天項目與功能動畫。原生日期、下拉選單與勾選形狀保留；僅為其周邊焦點與狀態增加動態，不使用假的進度、假已讀或尚未完成的成功回饋。
+
+## v0.42.0 影片互動參考
+
+使用者提供的 8 部影片僅作互動方式與節奏參考，程式碼由本專案自行撰寫於 `src/video-interactions.js`、`src/video-interactions.css` 與相關功能元件。未搬用影片、照片、背景、音樂或影片中的程式碼，未新增圖表或動畫套件。
+
+- `Instagram.mp4`：管理操作的「⋮」選單、新增按鈕展開面板與搜尋面板；保留原按鈕、權限及 handlers，支援 Escape、外部點擊、鍵盤移焦與手機視窗邊界。
+- `Video by ale.uiux.mp4`：按壓深度與按鈕形狀回饋。完成與失敗圖示依真實提交結果顯示，不以忙碌狀態結束推定成功。
+- `Video by anside_design.mp4`：checkbox、複製、折疊與分頁等狀態回饋；沿用既有控制項，聊天複製實際寫入剪貼簿。
+- `Video by chloemakesdesign.mp4`：細線、清楚留白的操作流程圖，用於帳號設定的授權流程說明，不杜撰統計或引入新圖表庫。
+- `Video by code.xr.mp4`：真實登入載入標記後的工作台圓形揭幕（340ms）、卡片依序進場及功能切換交叉淡入（220ms）。只呈現實際資料；不搬用綠色背景、合成照片或循環假統計。
+- `Video by codee_map.mp4`：OTP 的分格輸入視覺、貼上、焦點及送出狀態；實際使用 6 位驗證碼，不能以動畫取代後端驗證。
+- `Video by figma.create.mp4`：環形、圓點與連線狀態的細線動態；僅用於真實等待或連線狀態，不把聊天輪詢當成對方正在輸入。
+- `Video by ui_motion_prompts.mp4`：有實際階段的操作進度，用於 OTP 寄送、驗證與完成；不把單頁作業表單拆成多步驟，也不顯示假百分比。
+
+上述互動維持黑白預設並相容 13 種主題、320px 手機版及減少動畫設定。登入揭幕與功能切換由實際畫面狀態觸發；輸入、輪詢及相同畫面刷新不重播。搜尋入口提供 Ctrl／Cmd + K，結果仍依伺服器權限篩選。

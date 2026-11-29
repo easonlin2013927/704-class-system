@@ -1,6 +1,7 @@
 import {openDialog,closeDialog} from './dialog-motion.js';
 import { cloud } from './cloud.js';
 import {featureMotion,featureText} from './feature-motion.js';
+import {setVideoResult} from './video-interactions.js';
 
 const api=(path,method='GET',value)=>cloud.school(path,method,value);
 const esc=(value='')=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -60,7 +61,7 @@ export async function renderChat(ctx){
    if(fresh){bubble=document.createElement('article');bubble.className='chat-bubble'+(mine?' mine':'');bubble.dataset.messageId=message.id;list.append(bubble);}
    const body=JSON.stringify({...message,read_by:undefined}),receipt=message.read_by?.length?'已讀：'+message.read_by.map(person=>person.name).join('、'):'未讀';
    if(bubble.dataset.content!==body){
-    bubble.innerHTML=`<div><strong>${esc(message.author_name)}${message.nickname?'（'+esc(message.nickname)+'）':''}</strong><time>${esc(stamp(message.created_at))}${message.edited_at?' · 已編輯':''}</time></div>${message.content?`<p>${esc(message.content)}</p>`:''}${!message.deleted&&message.attachments?.length?`<div class="chat-attachments">${message.attachments.map(file=>`<button type="button" class="chat-file" data-chat-file="${esc(file.id)}" aria-label="下載 ${esc(file.name)}"><span class="chat-file-icon" aria-hidden="true">↓</span><span><strong>${esc(file.name)}</strong><small>${esc(bytes(file.size))} · ${file.expires_at?`${esc(stamp(file.expires_at))} 到期`:'三天後到期'}</small></span><progress class="chat-file-progress" max="100" hidden aria-label="${esc(file.name)} 下載進度"></progress></button>`).join('')}</div>`:''}${mine?'<small class="chat-read-receipt"></small>':''}${!message.deleted?`<div class="message-actions">${mine?`${button('編輯',`data-edit-message="${esc(message.id)}"`)}${button('收回',`data-retract="${esc(message.id)}"`)}`:button('檢舉',`data-report="${esc(message.id)}"`)}</div>`:''}`;
+    bubble.innerHTML=`<div><strong>${esc(message.author_name)}${message.nickname?'（'+esc(message.nickname)+'）':''}</strong><time>${esc(stamp(message.created_at))}${message.edited_at?' · 已編輯':''}</time></div>${message.content?`<p>${esc(message.content)}</p>`:''}${!message.deleted&&message.attachments?.length?`<div class="chat-attachments">${message.attachments.map(file=>`<button type="button" class="chat-file" data-chat-file="${esc(file.id)}" aria-label="下載 ${esc(file.name)}"><span class="chat-file-icon" aria-hidden="true">↓</span><span><strong>${esc(file.name)}</strong><small>${esc(bytes(file.size))} · ${file.expires_at?`${esc(stamp(file.expires_at))} 到期`:'三天後到期'}</small></span><progress class="chat-file-progress" max="100" hidden aria-label="${esc(file.name)} 下載進度"></progress></button>`).join('')}</div>`:''}${mine?'<small class="chat-read-receipt"></small>':''}${!message.deleted?`<div class="message-actions">${message.content?button('複製',`data-video-copy="${esc(message.content)}"`):''}${mine?`${button('編輯',`data-edit-message="${esc(message.id)}"`)}${button('收回',`data-retract="${esc(message.id)}"`)}`:button('檢舉',`data-report="${esc(message.id)}"`)}</div>`:''}`;
     bubble.dataset.content=body;
    }
    const label=bubble.querySelector('.chat-read-receipt');if(label){if(fresh)label.textContent=receipt;else featureText(label,receipt);}
@@ -82,8 +83,8 @@ export async function renderChat(ctx){
    const message=await api(`rooms/${activeRoom}/messages`,'POST',{content:content||(files.length===1?'傳送了一個檔案':`傳送了 ${files.length} 個檔案`),uploads_pending:files.length>0});
    try{for(let index=0;index<files.length;index++){const progress=fileList.querySelector(`[data-file-index="${index}"] progress`);await cloud.uploadChatAttachment(message.id,files[index],value=>{if(progress)progress.value=value;});}}
    finally{if(files.length)await api('chat-sent/'+activeRoom,'POST',{message_id:message.id});}
-   form.reset();drawFiles();signature='';await loadMessages();featureText(sendState,'已送出');notify(files.length?'訊息與檔案已送出':'訊息已送出');
-  }catch(error){featureText(sendState,'傳送失敗');throw error;}
+   form.reset();drawFiles();signature='';await loadMessages();featureText(sendState,'已送出');setVideoResult(submit,true);notify(files.length?'訊息與檔案已送出':'訊息已送出');
+  }catch(error){featureText(sendState,'傳送失敗');setVideoResult(submit,false);throw error;}
   finally{sending=false;lastAcknowledged='';submit.disabled=false;}
  });
  drawRooms();

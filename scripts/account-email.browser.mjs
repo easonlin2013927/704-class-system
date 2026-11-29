@@ -13,7 +13,7 @@ async page=>{
   if(path==='/public/banner')body={enabled:false,content:'',marqueeEnabled:false,marquee:''};
   if(path==='/school/mailboxes')body=[{id,address:'fixture@example.test',verified,locked:false}];
   if(path==='/school/mailbox-request')body={ok:true,delivery:'email'};
-  if(path.startsWith('/auth/email/')){requests.push({path,body:route.request().postDataJSON()});body={ok:true,delivery:'email'};if(fail){status=400;body={message:'連結無效或已過期'};}}
+  if(path.startsWith('/auth/email/')){requests.push({path,body:route.request().postDataJSON()});body={ok:true,delivery:'email',mode:'otp',challengeId:'recovery-fixture',expiresAt:Date.now()+300000,resendAfter:60};if(fail){status=400;body={message:'連結無效或已過期'};}}
   await route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
  });
  for(const portal of ['student','teacher','admin']){
@@ -22,12 +22,11 @@ async page=>{
   check(await page.locator('[data-password-reset]').count()===1,portal+' login offers recovery');
   await page.locator('[data-password-reset]').click();
   await page.locator('.password-recovery-dialog [name=account]').fill('fixture');
-  await page.locator('.password-recovery-dialog [name=address]').fill('fixture@example.test');
   await page.locator('.password-recovery-dialog [type=submit]').click();
-  await page.locator('.feedback-dialog').waitFor();
+  await page.locator('[data-otp-submit]:enabled').waitFor();
   check(requests.at(-1).body.portal===portal,portal+' recovery uses correct portal');
-  check(await page.locator('.feedback-message').textContent().then(text=>text.includes('若帳號')),'Recovery does not disclose account existence');
-  await page.locator('.feedback-confirm').click();await page.locator('.feedback-dialog').waitFor({state:'detached'});
+  check(await page.locator('[data-otp-description]').textContent().then(text=>text.includes('若帳號')),'Recovery does not disclose account existence');
+  await page.locator('[data-otp-cancel]').click();await page.locator('.otp-dialog').waitFor({state:'detached'});
  }
  await page.addInitScript(()=>{Object.defineProperty(navigator,'standalone',{get:()=>false,configurable:true});const original=matchMedia.bind(window);window.matchMedia=query=>query.includes('display-mode')?{matches:false,media:query,addEventListener(){},removeEventListener(){}}:original(query);});
  // Local preview intentionally bypasses PWA installation; exercise production gating only in this fixture.

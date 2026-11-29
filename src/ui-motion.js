@@ -1,7 +1,7 @@
 /* Small, explicit motions. No data, focus, scroll, or native-control replacement. */
 const active=new WeakMap(),busy=new WeakMap(),instances=new WeakMap();
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-const excluded='[data-feature-motion],.sticky-note,.chat-bubble,.podium-entry,.collection-student-status';
+const excluded='[data-feature-motion],[data-video-entrance],.sticky-note,.chat-bubble,.podium-entry,.collection-student-status';
 const items='[data-motion],.announcement-card,.record-card,.editor-card,.empty-state,.bulk-toolbar,.batch-toolbar,.pwa-install-banner,.offline-banner';
 const values='[data-motion="value"],.status-badge,[data-countdown-at],#profile-avatar';
 

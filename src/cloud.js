@@ -41,6 +41,7 @@ async function request(path, options = {}) {
   } catch(error) {if(mutation)window.dispatchEvent(new CustomEvent('operation-result',{detail:{ok:false,path,message:error.message}}));throw error;} finally { if(mutation)window.dispatchEvent(new Event('operation-end'));if(deleteKey)pendingDeletes.delete(deleteKey); }
 }
 export const cloud = {
+  securityCode(action,data){return request('/account/security-code/'+action,{method:'POST',body:JSON.stringify(data),silent:true});},
   emailAction(action,data){return request('/auth/email/'+action,{method:'POST',body:JSON.stringify(data),silent:true});},
   async loginData(profile,onAccess=()=>{}){
     const restricted=profile.must_change_password||profile.must_add_email||profile.must_change_email;

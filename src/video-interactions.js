@@ -1,0 +1,146 @@
+import {openDialog,closeDialog} from './dialog-motion.js';
+// Video-inspired interactions preserve the existing controls and permission checks.
+const instances=new WeakMap(),results=new WeakMap(),entrances=new WeakMap();
+const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let serial=0;
+
+export function setVideoResult(button,success){
+ if(!button?.isConnected)return;
+ const previous=results.get(button);if(previous)clearTimeout(previous.timer);
+ const label=previous?previous.label:button.getAttribute('aria-label');
+ button.dataset.videoResult=success?'success':'error';
+ button.setAttribute('aria-label',`${success?'完成':'失敗'}：${label||button.textContent.trim()}`);
+ const timer=setTimeout(()=>{
+  button.removeAttribute('data-video-result');
+  if(label===null)button.removeAttribute('aria-label');else button.setAttribute('aria-label',label);
+  results.delete(button);
+ },1400);
+ results.set(button,{timer,label});
+}
+
+export async function copyVideoText(button,text){
+ try{await navigator.clipboard.writeText(text);setVideoResult(button,true);return true;}
+ catch{setVideoResult(button,false);return false;}
+}
+
+export function renderProgressSteps(labels,current){
+ return `<ol class="video-steps" aria-label="操作進度">${labels.map((label,i)=>`<li class="${i<current?'complete':i===current?'current':''}" ${i===current?'aria-current="step"':''}><span aria-hidden="true">${i<current?'✓':i+1}</span><strong>${escape(label)}</strong></li>`).join('')}</ol>`;
+}
+
+export function renderFlowDiagram({title,nodes}){
+ return `<figure class="video-flow"><figcaption>${escape(title)}</figcaption><ol>${nodes.map(node=>`<li><strong>${escape(typeof node==='string'?node:node.title)}</strong>${typeof node==='object'&&node.detail?`<small>${escape(node.detail)}</small>`:''}</li>`).join('')}</ol></figure>`;
+}
+
+export async function videoEntrance(element,{initial=false,key=''}={}){
+ if(!element?.isConnected||reduced()||!element.animate)return;
+ const previous=entrances.get(element);
+ if(previous?.key===key)return;
+ previous?.animations.forEach(animation=>animation.cancel());
+ const animations=[],state={key,animations};entrances.set(element,state);
+ const animate=(node,frames,options)=>{
+  const animation=node.animate(frames,{duration:280,easing:'cubic-bezier(.2,.8,.2,1)',...options});
+  animations.push(animation);return animation.finished.catch(()=>{});
+ };
+ const media=matchMedia('(prefers-reduced-motion: reduce)');
+ const finish=()=>{if(media.matches)animations.forEach(animation=>{try{animation.finish();}catch{animation.cancel();}});};
+ media.addEventListener('change',finish);
+ element.dataset.videoEntrance=initial?'reveal':'page';
+ try{
+  const page=animate(element,initial?[{opacity:.2,clipPath:'circle(0% at 8% 8%)',borderRadius:'28px'},{opacity:1,clipPath:'circle(145% at 8% 8%)',borderRadius:'0px'}]:[{opacity:.25},{opacity:1}],{duration:initial?340:220});
+  if(initial){
+   const cards=[...element.querySelectorAll('.summary-tile,.summary-grid>*,.today-metrics>*,.record-card,.announcement-card,.editor-card')].filter(node=>!node.parentElement.closest('.record-card,.announcement-card,.editor-card')).slice(0,8);
+   for(const [i,card] of cards.entries())animate(card,[{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:240,delay:i*14});
+  }
+  await page;
+ }finally{
+  media.removeEventListener('change',finish);
+  if(entrances.get(element)===state)element.removeAttribute('data-video-entrance');
+ }
+}
+
+export function initVideoInteractions(root=document,{onSearch}={}){
+ if(instances.has(root))return instances.get(root);
+ const doc=root.ownerDocument||root,win=doc.defaultView;
+ const menus=new Set(),searchButtons=new Set(),processed=new WeakSet();let opened=null,searchDialog=null,searchReturn=null;
+ const visible=node=>node.isConnected&&!node.closest('[hidden]')&&node.getClientRects().length>0;
+ const controls=panel=>[...panel.querySelectorAll('button,a[href]')].filter(node=>!node.disabled&&visible(node));
+ const position=entry=>{
+  const rect=entry.trigger.getBoundingClientRect(),panel=entry.panel;
+  const width=Math.min(264,win.innerWidth-24);panel.style.width=`${width}px`;
+  panel.style.maxHeight=`${Math.max(100,win.innerHeight-24)}px`;
+  const height=panel.getBoundingClientRect().height;
+  panel.style.left=`${Math.max(12,Math.min(rect.right-width,win.innerWidth-width-12))}px`;
+  panel.style.top=`${Math.max(12,Math.min(rect.bottom+8,win.innerHeight-height-12))}px`;
+ };
+ const close=(restore=false)=>{
+  if(!opened)return;const entry=opened;opened=null;
+  if(entry.panel.hidePopover&&entry.panel.matches(':popover-open'))entry.panel.hidePopover();
+  entry.panel.hidden=true;entry.trigger.setAttribute('aria-expanded','false');
+  if(restore&&entry.trigger.isConnected)entry.trigger.focus();
+ };
+ const toggle=entry=>{
+  if(opened===entry){close(true);return;}
+  close();opened=entry;entry.panel.hidden=false;if(entry.panel.showPopover)entry.panel.showPopover();entry.trigger.setAttribute('aria-expanded','true');position(entry);
+  controls(entry.panel)[0]?.focus();
+ };
+ const scan=()=>{
+  for(const button of searchButtons)if(!button.isConnected)searchButtons.delete(button);
+  for(const entry of menus)if(!entry.trigger.isConnected){if(opened===entry)close();menus.delete(entry);}
+  for(const host of root.querySelectorAll('[data-video-menu],.announcement-card .card-actions,.homework-row .school-actions')){
+   if(processed.has(host)||!host.querySelector('button'))continue;
+   processed.add(host);
+   const panel=doc.createElement('div'),trigger=doc.createElement('button');
+   panel.id=`video-actions-${++serial}`;panel.className='video-action-panel';panel.hidden=true;if(panel.showPopover)panel.popover='manual';
+   panel.setAttribute('role','group');panel.setAttribute('aria-label','管理操作');
+   while(host.firstChild)panel.append(host.firstChild);
+   trigger.type='button';trigger.className='video-menu-trigger';trigger.textContent='⋮';
+   trigger.setAttribute('aria-label','管理選單');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls',panel.id);
+   host.append(trigger,panel);const entry={host,trigger,panel};menus.add(entry);
+   trigger.addEventListener('click',event=>{event.stopPropagation();toggle(entry);});
+  }
+  if(typeof onSearch==='function')for(const nav of root.querySelectorAll('.top-actions')){
+   if(nav.querySelector('[data-video-search]'))continue;
+   const button=doc.createElement('button');button.type='button';button.className='secondary-button video-search-trigger';button.dataset.videoSearch='';
+   button.innerHTML='搜尋 <kbd>Ctrl / ⌘ K</kbd>';button.addEventListener('click',openSearch);searchButtons.add(button);nav.prepend(button);
+  }
+ };
+ const openSearch=()=>{
+  if(typeof onSearch!=='function'||!root.querySelector('.top-actions'))return;
+  if(searchDialog?.open)return;
+  searchReturn=doc.activeElement;close();searchDialog=doc.createElement('dialog');searchDialog.className='form-dialog video-command';
+  searchDialog.innerHTML='<form><header><label for="video-command-query">全站搜尋</label><button type="button" data-command-close aria-label="關閉搜尋">×</button></header><input id="video-command-query" name="q" type="search" minlength="2" maxlength="100" placeholder="搜尋有權查看的班級資料" required><p>輸入至少兩個字。搜尋結果依帳號權限顯示。</p><button type="submit" class="primary-button">搜尋</button></form>';
+  doc.body.append(searchDialog);
+  searchDialog.addEventListener('close',()=>{searchDialog?.remove();searchDialog=null;if(searchReturn?.isConnected)searchReturn.focus();});
+  searchDialog.querySelector('[data-command-close]').onclick=()=>closeDialog(searchDialog);
+  searchDialog.addEventListener('click',event=>{if(event.target===searchDialog){const rect=searchDialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeDialog(searchDialog);}});
+  searchDialog.querySelector('form').onsubmit=event=>{event.preventDefault();const query=searchDialog.querySelector('input').value.trim();if(query.length<2)return;closeDialog(searchDialog).then(()=>onSearch(query));};
+  openDialog(searchDialog);searchDialog.querySelector('input').focus();
+ };
+ const click=event=>{
+  if(opened&&!opened.panel.contains(event.target)&&event.target!==opened.trigger)close();
+  else if(opened&&event.target.closest('button,a[href]')&&opened.panel.contains(event.target))queueMicrotask(()=>close());
+  const copy=event.target.closest('[data-video-copy]');
+  if(copy&&!copy.disabled){copy.disabled=true;copyVideoText(copy,copy.dataset.videoCopy).finally(()=>{copy.disabled=false;});}
+ };
+ const keydown=event=>{
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&event.key.toLowerCase()==='k'&&typeof onSearch==='function'&&root.querySelector('.top-actions')){event.preventDefault();openSearch();return;}
+  if(event.key==='Escape'){
+   if(opened){event.preventDefault();event.stopPropagation();close(true);}
+   const options=root.querySelector('#create-options:not([hidden])');if(options){options.hidden=true;root.querySelector('#create-toggle')?.setAttribute('aria-expanded','false');root.querySelector('#create-toggle')?.focus();}
+   return;
+  }
+  if(!opened)return;
+  if(event.key==='Tab'){close(true);return;}
+  if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+  const buttons=controls(opened.panel),index=buttons.indexOf(doc.activeElement);if(!buttons.length)return;
+  event.preventDefault();buttons[event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus();
+ };
+ const reposition=()=>{if(opened)position(opened);};
+ const focusin=event=>{if(opened&&!opened.panel.contains(event.target)&&opened.trigger!==event.target)close();};
+ const observer=new MutationObserver(scan);scan();observer.observe(root,{subtree:true,childList:true});
+ root.addEventListener('click',click);root.addEventListener('keydown',keydown,true);root.addEventListener('focusin',focusin);
+ win.addEventListener('resize',reposition);win.addEventListener('scroll',reposition,true);
+ const cleanup=()=>{observer.disconnect();close();searchDialog?.close();for(const button of searchButtons){button.removeEventListener('click',openSearch);button.remove();}searchButtons.clear();for(const {host,trigger,panel} of menus){while(panel.firstChild)host.insertBefore(panel.firstChild,trigger);trigger.remove();panel.remove();}menus.clear();root.removeEventListener('click',click);root.removeEventListener('keydown',keydown,true);root.removeEventListener('focusin',focusin);win.removeEventListener('resize',reposition);win.removeEventListener('scroll',reposition,true);instances.delete(root);};
+ instances.set(root,cleanup);return cleanup;
+}

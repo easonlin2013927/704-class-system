@@ -19,6 +19,8 @@ const styles = [
   "offline.css",
   "uiverse-system.css",
   "feedback.css",
+  "otp.css",
+  "video-interactions.css",
 ];
 
 await rm("dist", { recursive: true, force: true });
