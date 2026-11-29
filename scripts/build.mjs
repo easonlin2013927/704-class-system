@@ -22,6 +22,8 @@ const styles = [
   "otp.css",
   "video-interactions.css",
   "sidebar-nav.css",
+  "navigation-motion.css",
+  "liquid-glass.css",
 ];
 
 await rm("dist", { recursive: true, force: true });

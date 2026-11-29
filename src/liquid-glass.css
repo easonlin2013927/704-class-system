@@ -1,0 +1,115 @@
+/* Original web interpretation of Apple's materials guidance. Glass belongs to chrome;
+   content uses standard opaque materials. No copied assets or optical shaders. */
+[data-theme="liquid-glass"]{
+ color-scheme:light;--page:#eef1f7;--surface:#fff;--surface-2:#f3f5f9;--control:#f5f6f8;--paper:#fff;
+ --ink:#1d1d1f;--muted:#575961;--faint:#686b75;--line:#dfe2e9;--line-strong:#c3c8d2;
+ --accent:#0071e3;--accent-hover:#005cbf;--accent-soft:#e3efff;--red:#b32624;--red-soft:#ffedec;
+ --green:#247343;--green-soft:#e6f5ec;--amber:#805600;--amber-soft:#fff2d6;
+ --radius:18px;--ui-radius:999px;--sidebar:248px;--topbar:68px;--content:1240px;
+ --glass:#f5f7fbe6;--glass-tint:#f7f9fcaa;--glass-edge:#ffffffb8;--glass-glow:#ffffffd9;
+ --glass-shadow:0 8px 28px #243b6220,inset 0 1px 0 var(--glass-glow),inset 0 -1px 0 #ffffff40;
+ --glass-filter:blur(28px) saturate(170%);--glass-ground:radial-gradient(ellipse at 8% 15%,#bbd8f8 0,transparent 48%),radial-gradient(ellipse at 90% 45%,#cbd0f0 0,transparent 48%),radial-gradient(ellipse at 50% 100%,#f4ded3 0,transparent 55%);
+ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+@media(prefers-color-scheme:dark){
+ [data-theme="liquid-glass"]{
+  color-scheme:dark;--page:#10141e;--surface:#20232d;--surface-2:#292d38;--control:#2b2f3a;--paper:#20232d;
+  --ink:#f5f5f7;--muted:#b7bbc6;--faint:#a0a6b5;--line:#3b414f;--line-strong:#535c6e;
+  --accent:#6cb6ff;--accent-hover:#99ceff;--accent-soft:#243d58;--red:#ff9a94;--red-soft:#492d32;
+  --green:#8ddca6;--green-soft:#243d32;--amber:#f0cd81;--amber-soft:#423925;
+  --glass:#222936e6;--glass-tint:#252d3daa;--glass-edge:#ffffff2c;--glass-glow:#ffffff38;
+  --glass-shadow:0 8px 32px #0005,inset 0 1px 0 var(--glass-glow),inset 0 -1px 0 #ffffff0d;
+  --glass-ground:radial-gradient(ellipse at 8% 15%,#203c62 0,transparent 50%),radial-gradient(ellipse at 90% 45%,#383657 0,transparent 48%),radial-gradient(ellipse at 50% 100%,#47343e 0,transparent 55%);
+ }
+}
+[data-theme="liquid-glass"] body{background:var(--glass-ground),var(--page)!important;background-attachment:fixed!important;font-family:inherit;-webkit-font-smoothing:antialiased}
+[data-theme="liquid-glass"] body.has-wallpaper{background-image:var(--user-wallpaper)!important}
+[data-theme="liquid-glass"] body.has-wallpaper #app{background:transparent}
+[data-theme="liquid-glass"] :is(h1,h2,h3,.studio-title){font-family:inherit!important;letter-spacing:-.025em}
+[data-theme="liquid-glass"] h1{font-size:clamp(28px,3vw,34px)!important;line-height:1.2;font-weight:650}
+[data-theme="liquid-glass"] :is(.topbar,.school-nav,.settings-tabs,.format-toolbar,.create-options,.nav-more-panel,.form-dialog,.school-dialog,.sidebar-tooltip){
+ color:var(--ink);background:var(--glass)!important;border:1px solid var(--glass-edge)!important;box-shadow:var(--glass-shadow)!important;
+ -webkit-backdrop-filter:var(--glass-filter)!important;backdrop-filter:var(--glass-filter)!important;
+}
+[data-theme="liquid-glass"] .topbar{padding-inline:20px;border-width:0 0 1px!important}
+[data-theme="liquid-glass"] .wordmark{min-width:0;color:var(--ink)}
+[data-theme="liquid-glass"] .wordmark strong{font-size:14px;letter-spacing:-.02em}
+[data-theme="liquid-glass"] .wordmark small{color:var(--muted);font-size:10px}
+[data-theme="liquid-glass"] .brand-mark{border-radius:12px!important;box-shadow:inset 0 1px 1px #fff6!important}
+[data-theme="liquid-glass"] .school-nav{border-width:0 1px 0 0!important;padding-top:16px;gap:4px}
+[data-theme="liquid-glass"] .school-nav::before{display:none}
+[data-theme="liquid-glass"] :is(.nav-primary,.nav-secondary){display:grid;gap:4px}
+[data-theme="liquid-glass"] .school-nav :is(button,.nav-more>summary){min-height:44px;color:var(--muted);font-weight:550;border:1px solid transparent!important;border-radius:999px!important;box-shadow:none!important}
+[data-theme="liquid-glass"] .school-nav button:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)!important;color:var(--ink)}
+[data-theme="liquid-glass"] .school-nav button[aria-current="page"]{color:var(--accent)!important;background:var(--accent-soft)!important;border-color:color-mix(in srgb,var(--accent) 18%,transparent)!important;box-shadow:inset 0 1px 0 var(--glass-glow)!important}
+[data-theme="liquid-glass"] .school-nav button[aria-current="page"]::before{display:none}
+[data-theme="liquid-glass"] .school-nav [data-navigation-marker]{border-radius:999px;--navigation-marker-fill:var(--accent-soft);box-shadow:inset 0 1px 0 var(--glass-glow),inset 0 0 0 1px color-mix(in srgb,var(--accent) 18%,transparent)}
+[data-theme="liquid-glass"] .nav-icon{display:inline-flex;align-items:center;justify-content:center}
+[data-theme="liquid-glass"] .nav-more{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+[data-theme="liquid-glass"] .nav-more>summary{cursor:pointer;padding:10px 12px;list-style:none}
+[data-theme="liquid-glass"] .nav-more-panel{border-radius:20px!important}
+[data-theme="liquid-glass"] :is(.settings-tabs,.format-toolbar){padding:5px;gap:3px;border-radius:999px!important}
+[data-theme="liquid-glass"] .settings-tabs button{border:0!important;border-radius:999px!important;box-shadow:none!important}
+[data-theme="liquid-glass"] .settings-tabs button[aria-current="page"],
+[data-theme="liquid-glass"] .settings-tabs button[aria-selected="true"]{color:var(--ink)!important;background:var(--surface)!important;box-shadow:0 1px 5px #0002!important}
+/* Controls inside a glass parent use tint, never a second backdrop filter. */
+[data-theme="liquid-glass"] :is(.primary-button,.secondary-button,.danger-button,.google-auth-button,.header-action,.icon-button){border-radius:999px!important;box-shadow:0 1px 3px #0001,inset 0 1px 0 var(--glass-glow)!important;background-image:none!important;font-weight:550}
+[data-theme="liquid-glass"] .primary-button{color:#fff!important;background:#0071e3!important;border-color:#0071e3!important}
+[data-theme="liquid-glass"] :is(.secondary-button,.google-auth-button,.header-action,.icon-button){color:var(--ink)!important;background:var(--control)!important;border:1px solid var(--line)!important}
+[data-theme="liquid-glass"] .topbar :is(.header-action,.icon-button,.secondary-button){background:color-mix(in srgb,var(--surface) 42%,transparent)!important;border-color:var(--glass-edge)!important;box-shadow:none!important}
+[data-theme="liquid-glass"] :is(.primary-button,.secondary-button,.header-action,.icon-button):hover:not(:disabled){filter:brightness(1.045)}
+[data-theme="liquid-glass"] :is(.primary-button,.secondary-button,.header-action,.icon-button):active:not(:disabled){transform:scale(.97)!important}
+/* Readable standard materials keep announcements, tables and forms grounded. */
+[data-theme="liquid-glass"] :is(.editor-card,.announcement-card,.homework-card,.record-card,.studio-document,.studio-panel,.table-scroll,.profile-preview,.theme-card,.login-card,.auth-card){color:var(--ink);background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:18px!important;box-shadow:0 2px 10px #17284708!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+[data-theme="liquid-glass"] :is(.editor-card,.studio-document){border-top:1px solid var(--line)!important}
+[data-theme="liquid-glass"] :is(.school-heading,.hero-row,.editor-heading){border-bottom:1px solid var(--line)!important}
+[data-theme="liquid-glass"] .today-grid>.editor-card{margin:0!important}
+[data-theme="liquid-glass"] .school-empty{border:0!important;background:var(--surface-2);border-radius:12px}
+[data-theme="liquid-glass"] .today-metric{border-radius:14px!important;background:var(--surface-2)!important;box-shadow:none!important}
+[data-theme="liquid-glass"] .today-item{border-radius:8px}
+[data-theme="liquid-glass"] :is(.theme-preview,.profile-preview){border-radius:12px!important}
+[data-theme="liquid-glass"] .theme-card[aria-pressed="true"]{border:2px solid var(--accent)!important;box-shadow:0 0 0 3px var(--accent-soft)!important}
+[data-theme="liquid-glass"] :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea,.rich-editor){color:var(--ink)!important;background:var(--control)!important;border:1px solid var(--line-strong)!important;border-radius:12px!important;box-shadow:none!important}
+[data-theme="liquid-glass"] :is(input,select,textarea){accent-color:var(--accent)}
+[data-theme="liquid-glass"] :is(.muted,.school-empty,.eyebrow,.theme-card small){color:var(--muted)!important}
+[data-theme="liquid-glass"] :is(.school-tag,.role-chip){border-radius:999px!important}
+[data-theme="liquid-glass"] :is(.form-dialog,.school-dialog){border-radius:28px!important}
+[data-theme="liquid-glass"] :is(.form-dialog,.school-dialog)>header{background:transparent;border-bottom:1px solid var(--line)}
+[data-theme="liquid-glass"] :is(.form-dialog,.school-dialog)::backdrop{background:#101b354d;-webkit-backdrop-filter:blur(5px)!important;backdrop-filter:blur(5px)!important}
+[data-theme="liquid-glass"] :is(.form-dialog,.school-dialog) :is(.editor-card,form){background:transparent!important;box-shadow:none!important}
+[data-theme="liquid-glass"] :focus-visible{outline:3px solid var(--accent)!important;outline-offset:3px!important}
+[data-theme="liquid-glass"] .sidebar-tooltip{border-radius:12px;font-weight:550}
+@supports((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ [data-theme="liquid-glass"] :is(.topbar,.school-nav,.settings-tabs,.format-toolbar,.create-options,.nav-more-panel,.form-dialog,.school-dialog,.sidebar-tooltip){background:linear-gradient(145deg,var(--glass-glow),transparent 28%,transparent 70%,#ffffff0d),var(--glass-tint)!important}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ [data-theme="liquid-glass"] :is(.topbar,.school-nav,.settings-tabs,.format-toolbar,.create-options,.nav-more-panel,.form-dialog,.school-dialog,.sidebar-tooltip){background:var(--surface)!important}
+}
+@media(max-width:920px){
+ [data-theme="liquid-glass"] .topbar{padding-inline:12px;gap:6px}
+ [data-theme="liquid-glass"] .top-actions{gap:5px;min-width:0;flex-wrap:nowrap}
+ [data-theme="liquid-glass"] .school-nav{gap:5px;padding:8px 12px;border-radius:0!important}
+ [data-theme="liquid-glass"] :is(.nav-primary,.nav-secondary){display:contents}
+ [data-theme="liquid-glass"] .school-nav :is(button,.nav-more>summary){width:auto;white-space:nowrap;padding:8px 12px}
+ [data-theme="liquid-glass"] .nav-more{margin:0;padding:0;border:0}
+ [data-theme="liquid-glass"] .settings-tabs{border-radius:22px!important}
+}
+@media(max-width:640px){
+ [data-theme="liquid-glass"] .topbar{padding-inline:10px;gap:8px}
+ [data-theme="liquid-glass"] .wordmark{flex:0 0 auto;margin-right:auto}
+ [data-theme="liquid-glass"] .wordmark>span{display:none}
+ [data-theme="liquid-glass"] .top-actions{flex:1;justify-content:flex-end}
+ [data-theme="liquid-glass"] .topbar :is(#open-accounts,#open-health,#open-settings){width:40px;min-width:40px;padding:10px!important;gap:0!important;font-size:0!important}
+}
+@media(prefers-reduced-motion:reduce){
+ [data-theme="liquid-glass"] *,[data-theme="liquid-glass"] *::before,[data-theme="liquid-glass"] *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ [data-theme="liquid-glass"] :is(.topbar,.school-nav,.settings-tabs,.format-toolbar,.create-options,.nav-more-panel,.form-dialog,.school-dialog,.sidebar-tooltip){background:var(--surface)!important;border-color:var(--line-strong)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ [data-theme="liquid-glass"] :is(.form-dialog,.school-dialog)::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}
+@media(forced-colors:active){
+ [data-theme="liquid-glass"] :is(.topbar,.school-nav,.settings-tabs,.format-toolbar,.create-options,.nav-more-panel,.form-dialog,.school-dialog,.sidebar-tooltip){color:CanvasText;background:Canvas!important;border:1px solid CanvasText!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ [data-theme="liquid-glass"] :focus-visible{outline-color:Highlight!important}
+ [data-theme="liquid-glass"] .school-nav button[aria-current="page"]{color:HighlightText!important;background:Highlight!important}
+}

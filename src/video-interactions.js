@@ -39,12 +39,15 @@ export async function videoEntrance(element,{initial=false,key=''}={}){
  if(media.matches){shellEntrances.get(shell)?.cancel();entrances.set(element,{key});return;}
  if(previous?.key===key)return;
  shellEntrances.get(shell)?.cancel();
+ const doc=element.ownerDocument;let curtain;
  const animations=[],state={key,cancel:()=>{
   media.removeEventListener('change',finish);
+  doc.removeEventListener('click',interrupt,true);doc.removeEventListener('focusin',interrupt,true);curtain?.remove();
   animations.forEach(animation=>animation.cancel());
   if(entrances.get(element)===state)element.removeAttribute('data-video-entrance');
   if(shellEntrances.get(shell)===state)shellEntrances.delete(shell);
  }};
+ const interrupt=event=>{if(event.type==='click'||shell.contains(event.target))state.cancel();};
  entrances.set(element,state);shellEntrances.set(shell,state);
  const animate=(node,frames,options)=>{
   const animation=node.animate(frames,{easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards',...options});
@@ -54,13 +57,17 @@ export async function videoEntrance(element,{initial=false,key=''}={}){
  media.addEventListener('change',finish);
  element.dataset.videoEntrance=initial?'reveal':'page';
  try{
+  let reveal=Promise.resolve();
   if(initial){
+   curtain=doc.createElement('div');curtain.className='video-entry-curtain';curtain.setAttribute('aria-hidden','true');doc.body.append(curtain);
+   doc.addEventListener('click',interrupt,true);doc.addEventListener('focusin',interrupt,true);
+   reveal=animate(curtain,[{clipPath:'polygon(0 0,100% 0,100% 100%,0 100%,0 0)'},{clipPath:'polygon(100% 0,100% 0,100% 100%,0 100%,0 100%)',offset:.5},{clipPath:'polygon(100% 100%,100% 100%,100% 100%,100% 100%,100% 100%)'}],{duration:650,easing:'linear'});
    const topbar=shell.querySelector('.topbar'),sidebar=shell.querySelector('.school-nav');
    if(topbar)animate(topbar,[{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:220});
    if(sidebar)animate(sidebar,[{opacity:0,transform:'translateX(-18px)'},{opacity:1,transform:'none'}],{duration:360,delay:30});
   }
-  const page=animate(element,initial?[{opacity:.2,clipPath:'circle(0% at 8% 8%)',transform:'translateY(10px) scale(.985)'},{opacity:1,clipPath:'circle(145% at 8% 8%)',transform:'none'}]:[{opacity:.25},{opacity:1}],{duration:initial?430:220,delay:initial?70:0});
-  await page;
+  const page=animate(element,initial?[{opacity:.6,transform:'translateY(8px)'},{opacity:1,transform:'none'}]:[{opacity:.25},{opacity:1}],{duration:initial?430:220,delay:initial?70:0});
+  await Promise.all([page,reveal]);
  }finally{
   state.cancel();
  }

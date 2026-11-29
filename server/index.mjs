@@ -23,7 +23,7 @@ const firebaseAuth=createFirebaseAuth(db);
 const accountEmail=createAccountEmail(db);
 const classroom=createClassroom(db);
 const categories = new Set(["important","academic","activity","general"]);
-const themes=new Set(["dark","light","ocean","forest","rose","amber","midnight","slate","notebook","lavender","brick","teal","mono"]);
+const themes=new Set(["dark","light","ocean","forest","rose","amber","midnight","slate","notebook","lavender","brick","teal","mono","liquid-glass"]);
 function profile(account){return {id:account.id,role:account.role,display_name:account.display_name,must_change_password:account.must_change_password,must_add_email:account.must_add_email,must_change_email:account.must_change_email,nickname:account.nickname,theme:account.theme,avatar_url:account.avatar_url,wallpaper_url:account.wallpaper_url};}
 function validAvatar(value){
  if(value==="")return true;

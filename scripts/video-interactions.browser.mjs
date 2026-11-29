@@ -38,7 +38,7 @@ async page=>{
  await page.context().grantPermissions(['clipboard-read','clipboard-write']);await page.locator('#copy').click();
  check(await page.evaluate(()=>navigator.clipboard.readText())==='真實複製內容','Copy writes actual clipboard');
  await page.evaluate(()=>{window.entering=video.videoEntrance(document.querySelector('#reveal'),{initial:true,key:'login'});});
- check(await page.locator('#reveal').evaluate(n=>n.getAnimations().some(a=>a.effect.getKeyframes()[0].clipPath?.includes('circle'))),'Initial entrance uses circular source reveal');
+ check(await page.locator('.video-entry-curtain').evaluate(n=>n.getAnimations().some(a=>a.effect.getKeyframes()[0].clipPath?.includes('polygon'))),'Initial entrance reveals whole viewport diagonally');
  await page.evaluate(()=>window.entering);
  await page.evaluate(()=>video.videoEntrance(document.querySelector('#reveal'),{initial:true,key:'login'}));
  check(await page.locator('#reveal').evaluate(n=>n.getAnimations().length)===0,'Identical entrance key does not replay');

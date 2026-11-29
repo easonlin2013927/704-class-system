@@ -11,13 +11,13 @@ import {mountAccountProviders} from './account-providers.js';
 import {sanitizeHtml,stripHtml} from './rich-html.js';
 import { cloud } from "./cloud.js";
 import { mountProviderLogin } from "./firebase-auth.js";
-import { initConnectivityGuard } from "./connectivity.js?v=0.43.0";
-import {summarize,exportBroadcast} from './broadcast.js?v=0.43.0';
-import {mountMailboxes} from './mailboxes.js?v=0.43.0';
-import {mountMailTest} from './mail-test.js?v=0.43.0';
-import { portals, portalRole } from "./portal.js?v=0.43.0";
-import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.43.0";
-import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.43.0';
+import { initConnectivityGuard } from "./connectivity.js?v=0.44.0";
+import {summarize,exportBroadcast} from './broadcast.js?v=0.44.0';
+import {mountMailboxes} from './mailboxes.js?v=0.44.0';
+import {mountMailTest} from './mail-test.js?v=0.44.0';
+import { portals, portalRole } from "./portal.js?v=0.44.0";
+import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.44.0";
+import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.44.0';
 import {lineIcon,bindIconMotion} from './interface-icons.js';
 import {isAppWindow,pwaDisplayModes} from './pwa.js';
 import {notify,confirmAction,promptLink} from './feedback.js';
@@ -274,10 +274,11 @@ async function finishLogin(profile,isCurrent) {
         if(!isCurrent()||state.session?.id!==profile.id)return;
         const favorites=preferences?.favorites||[],favoritesChanged=JSON.stringify(state.session.favorites)!==JSON.stringify(favorites);
         state.session.favorites=favorites;
-        if(favoritesChanged)entryMotion.then(()=>{
+        if(favoritesChanged)entryMotion.then(function refreshNavigation(){
           if(!isCurrent()||state.session?.id!==profile.id)return;
           const nav=app.querySelector(':scope > .school-nav');
           if(!nav)return;
+          if(nav.querySelector(':active')){nav.addEventListener('click',()=>queueMicrotask(refreshNavigation),{once:true});return;}
           const focused=nav.contains(document.activeElement)?document.activeElement:null,key=focused?.dataset.navKey,toggle=focused?.hasAttribute('data-sidebar-toggle'),summary=focused?.matches('summary'),moreOpen=nav.querySelector('.nav-more')?.open;
           nav.outerHTML=schoolNav(state.session,state.schoolView);bindSchoolNavigation();
           const next=app.querySelector(':scope > .school-nav');

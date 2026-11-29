@@ -11,7 +11,7 @@ curl -fsSL https://raw.githubusercontent.com/easonlin2013927/704-class-system/ma
 bash /tmp/704-update-api.sh
 ```
 
-v0.42.0 的成功輸出須包含 `DEPLOY_OK v0.42.0`。既有寄件帳號與郵件工作程序需維持啟用；腳本沿用原本主機環境設定，不會要求 Firebase 郵件金鑰或修改寄件者。API 更新與真實寄信仍須由使用者完成驗收，不可只依前端發布判定已上線。
+目前更新腳本的成功輸出須包含 `DEPLOY_OK v0.44.0`，包含既有 OTP 與 Liquid Glass 主題儲存支援。既有寄件帳號與郵件工作程序需維持啟用；腳本沿用原本主機環境設定，不會要求 Firebase 郵件金鑰或修改寄件者。API 更新與真實寄信仍須由使用者完成驗收，不可只依前端發布判定已上線。
 
 ## 修改系統密碼或通知信箱
 

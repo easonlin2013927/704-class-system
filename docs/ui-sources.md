@@ -1,5 +1,11 @@
 # 共用介面樣式來源
 
+v0.44.0 將首次登入的主內容圓形效果改為全視窗斜向揭幕：空白遮幕使用三個 polygon 關鍵影格，在 650ms 內由左上退至右下。遮幕不複製畫面，完成、互動、切頁與減少動畫時均清理；卡片在揭幕結束後接續。收合按鈕維持左方同一位置，三條水平線以長度與位移播放 240ms 狀態動畫，取代原箭頭旋轉。
+
+Liquid Glass 主題依 [Apple HIG 材質規範](https://developer.apple.com/design/human-interface-guidelines/materials) 與 [WWDC25 Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) 的層次原則自行撰寫。玻璃主要用於導覽與操作層，內容採可讀的標準材質；沒有移植 Apple 的原生渲染器、圖片或光學著色程式，也不宣稱百分比相同。
+
+網頁材質以 [CSS backdrop-filter](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/backdrop-filter) 的模糊與飽和度、透光色層、邊緣高光及陰影組成，支援前綴、明暗模式、減少透明度與強制色彩降級。選中膠囊只保存位置與功能識別碼，以原生 Web Animations 移動，不截取或複製私人內容。新實作位於 `src/liquid-glass.css`、`src/navigation-motion.css` 與 `src/sidebar-nav.js`。
+
 今天首頁沿用 code.xr 的分段進場方向：頂欄 220ms、側欄延後 30ms 並播放 360ms、主區延後 70ms 並播放 430ms，總長約 500ms，接續既有卡片進場。側欄收合採 240ms 尺寸與圖示過渡。動畫直接作用於現有介面，不複製私人畫面，不增加資料等待時間，快速換頁會清理舊動畫；手機導覽與減少動畫保留。
 
 `code.xr` 補強沿用同一套原生動畫：啟動期間繪製既有 704 標誌，資料準備完成即進入工作台，不加固定等待。非同步卡片在同批資料抵達時依序進場，統計與科目平均只在實際數值改變時短暫上下切換。畫面與帳號各有獨立識別，相同資料重繪不重播；減少動畫時直接顯示結果。沒有加入影片中的素材、假統計或動畫依賴。

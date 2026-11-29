@@ -1,7 +1,7 @@
 async page=>{
  const errors=[];let passed=0;
  const check=(ok,label)=>{if(ok)passed++;else errors.push(label);};
- await page.route('**/__today-entrance',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}#app{display:grid;grid-template-columns:80px minmax(0,1fr)}.topbar{grid-column:1/-1;height:50px;position:sticky;top:0}.school-nav{height:400px}main{min-width:0}h2{margin:0}</style><div id="app"><header class="topbar">704</header><nav class="school-nav">今天</nav><main><section class="editor-card"><h2>今天</h2></section></main></div>'}));
+ await page.route('**/__today-entrance',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/video-interactions.css"><style>body{margin:0}#app{display:grid;grid-template-columns:80px minmax(0,1fr)}.topbar{grid-column:1/-1;height:50px;position:sticky;top:0}.school-nav{height:400px}main{min-width:0}h2{margin:0}</style><div id="app"><header class="topbar">704</header><nav class="school-nav">今天</nav><main><section class="editor-card"><h2>今天</h2></section></main></div>'}));
  await page.goto('http://127.0.0.1:4173/__today-entrance');
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.evaluate(async()=>{
@@ -13,23 +13,30 @@ async page=>{
   start({initial:true,key:'account:today'});
  });
  const choreography=await page.evaluate(()=>{
-  const calls=entranceCalls.map(({node,frames,options})=>({target:node.tagName,frames,options}));
+  const calls=entranceCalls.map(({node,frames,options})=>({target:node.classList.contains('video-entry-curtain')?'CURTAIN':node.tagName,frames,options}));
   for(const {animation} of entranceCalls)animation.pause();
   return calls;
  });
- check(choreography.length===3,'登入協調三個真實區塊');
+ check(choreography.length===4,'登入協調三個真實區塊與全畫面揭幕');
  const top=choreography.find(call=>call.target==='HEADER'),nav=choreography.find(call=>call.target==='NAV'),main=choreography.find(call=>call.target==='MAIN');
  check(top?.options.duration<=240&&top.frames[0].transform?.includes('-'),'頂欄短淡入下落');
  check(nav?.frames[0].transform?.includes('-'),'側欄從左滑入');
- check(main?.frames[0].clipPath?.includes('circle')&&main.frames[0].transform?.includes('scale'),'主區圓形揭幕與輕微縮放');
+ const curtain=choreography.find(call=>call.target==='CURTAIN');
+ check(curtain?.frames[0].clipPath==='polygon(0 0,100% 0,100% 100%,0 100%,0 0)'&&curtain.frames[1].clipPath==='polygon(100% 0,100% 0,100% 100%,0 100%,0 100%)'&&curtain.frames.at(-1).clipPath==='polygon(100% 100%,100% 100%,100% 100%,100% 100%,100% 100%)','遮幕依左上、中央斜線、右下順序退開');
+ check(curtain?.options.duration===650&&!main?.frames[0].clipPath,'650ms斜向揭幕覆蓋整個介面而非只遮主區');
  check(main?.options.delay>=(nav?.options.delay||0)&&main.options.duration+main.options.delay>=450&&main.options.duration+main.options.delay<=550,'分段主區總長 450 至 550ms');
+ check(await page.locator('.video-entry-curtain').evaluate(node=>{const r=node.getBoundingClientRect();return getComputedStyle(node).position==='fixed'&&r.width===innerWidth&&r.height===innerHeight;}),'遮幕涵蓋整個可見視窗');
+ check(await page.locator('.video-entry-curtain').evaluate(node=>getComputedStyle(node).pointerEvents==='none'&&node.getAttribute('aria-hidden')==='true'),'遮幕不攔截操作且不加入閱讀內容');
+ await page.evaluate(()=>{for(const {animation} of entranceCalls)animation.currentTime=325;});await page.screenshot({path:'.taste-skill/diagonal-entry-mid.png'});
  check(await page.evaluate(()=>document.querySelector('main').dataset.videoEntrance)==='reveal','主區動畫保留排除旗標');
- await page.evaluate(()=>{for(const {animation} of entranceCalls)if(animation.effect.target.tagName!=='MAIN')animation.finish();});
+ await page.evaluate(()=>{for(const {animation} of entranceCalls)if(['HEADER','NAV'].includes(animation.effect.target.tagName))animation.finish();});
  check(await page.evaluate(()=>document.querySelector('main').hasAttribute('data-video-entrance')),'頂欄側欄結束仍保留主區旗標');
+ await page.evaluate(()=>{for(const {animation} of entranceCalls)if(animation.effect.target.tagName==='MAIN')animation.finish();});
+ check(await page.evaluate(()=>document.querySelector('main').hasAttribute('data-video-entrance')),'主區完成後仍等待斜向揭幕才接續卡片');
  await page.evaluate(async()=>{for(const {animation} of entranceCalls)if(animation.playState!=='finished')animation.finish();await entering;});
  check(await page.evaluate(()=>!document.querySelector('[data-video-entrance]')&&document.querySelector('.topbar').getAnimations().length===0&&getComputedStyle(document.querySelector('.topbar')).transform==='none'),'完成清理旗標及頂欄 transform');
  await page.evaluate(()=>entrance(document.querySelector('main'),{initial:true,key:'account:today'}));
- check(await page.evaluate(()=>entranceCalls.length)===3,'同 key 不重播');
+ check(await page.evaluate(()=>entranceCalls.length)===4,'同 key 不重播');
  await page.evaluate(()=>{entranceCalls.length=0;start({initial:true,key:'first'});window.first=entering;start({key:'next'});});
  await page.evaluate(()=>first);
  check(await page.evaluate(()=>document.querySelector('main').dataset.videoEntrance==='page'&&entranceCalls.slice(0,-1).every(call=>call.animation.playState==='idle')),'快速切頁取消舊 shell 動畫且不清除新旗標');
@@ -37,8 +44,13 @@ async page=>{
  await page.evaluate(()=>entering);
  check(await page.evaluate(()=>!document.querySelector('[data-video-entrance]')),'切頁完成清理');
  await page.evaluate(()=>{start({initial:true,key:'logout'});window.oldMain=document.querySelector('main');document.querySelector('#app').innerHTML='<header class="topbar">704</header><nav class="school-nav">今天</nav><main><h2>今天</h2></main>';entranceCalls.length=0;start({initial:true,key:'account:today'});});
- check(await page.evaluate(()=>entranceCalls.length===3),'登出重登新 DOM 仍執行三段進場');
+ check(await page.evaluate(()=>entranceCalls.length===4),'登出重登新 DOM 仍執行完整斜向進場');
  await page.evaluate(()=>entering);
+ check(await page.locator('.video-entry-curtain').count()===0,'揭幕結束不殘留遮幕');
+ await page.evaluate(()=>{start({initial:true,key:'click'});document.querySelector('main').dispatchEvent(new MouseEvent('click',{bubbles:true}));});await page.evaluate(()=>entering);
+ check(await page.locator('.video-entry-curtain').count()===0&&!await page.locator('main').getAttribute('data-video-entrance'),'使用者點擊立即清理揭幕');
+ await page.evaluate(()=>{start({initial:true,key:'focus'});const button=document.createElement('button');button.textContent='測試';document.querySelector('main').append(button);button.focus();});await page.evaluate(()=>entering);
+ check(await page.locator('.video-entry-curtain').count()===0,'鍵盤聚焦控制項立即清理揭幕');
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.evaluate(()=>{entranceCalls.length=0;start({initial:true,key:'reduced'});});
  check(await page.evaluate(()=>entranceCalls.length===0&&!document.querySelector('[data-video-entrance]')),'減少動畫即時略過');
@@ -48,7 +60,7 @@ async page=>{
  await page.evaluate(()=>{start({initial:true,key:'interrupted'});for(const {animation} of entranceCalls)animation.pause();});
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.evaluate(()=>entering);
- check(await page.evaluate(()=>!document.querySelector('[data-video-entrance]')&&document.querySelector('#app').getAnimations({subtree:true}).length===0),'途中減少動畫完成並清理');
+ check(await page.evaluate(()=>!document.querySelector('[data-video-entrance]')&&!document.querySelector('.video-entry-curtain')&&document.querySelector('#app').getAnimations({subtree:true}).length===0),'途中減少動畫完成並清理');
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.setViewportSize({width:320,height:640});
  await page.evaluate(()=>{entranceCalls.length=0;start({initial:true,key:'narrow'});});

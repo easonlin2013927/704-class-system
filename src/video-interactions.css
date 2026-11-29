@@ -1,4 +1,5 @@
 /* The source videos inform timing and shape; interface colors inherit each theme. */
+.video-entry-curtain{position:fixed;inset:0;z-index:10000;background:var(--page,#000);pointer-events:none}
 .boot-screen:has(.video-boot-content){box-sizing:border-box;min-height:100dvh;display:grid;place-items:center;padding:24px;background:var(--page,#000);color:var(--ink,#fff)}
 .boot-screen>.video-boot-content{display:grid;justify-items:center;gap:12px;text-align:center}.video-boot-mark{width:88px;height:88px}.video-boot-status{margin:0;color:var(--muted,#aaa);font-size:.85rem}
 .video-boot-mark rect{stroke-dasharray:304;stroke-dashoffset:304;animation:video-boot-draw 700ms ease-out forwards}.video-boot-mark path{stroke-dasharray:180;stroke-dashoffset:180;animation:video-boot-draw 600ms 100ms ease-out forwards}
