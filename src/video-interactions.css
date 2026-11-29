@@ -16,6 +16,8 @@ button:not(:disabled):active {transform:translateY(1px) scale(.98)}
 .create-menu:has(#create-options:not([hidden])) #create-toggle {border-end-start-radius:10px;border-end-end-radius:10px}
 [data-theme] #create-options:not([hidden]) {animation:video-panel-in 240ms cubic-bezier(.2,.8,.2,1);max-width:calc(100vw - 32px);transform-origin:top right}
 .video-search-trigger {gap:10px!important}
+.video-search-symbol{display:none}.video-search-label{white-space:nowrap}
+@media(max-width:640px){.video-search-trigger .video-search-symbol{display:block}.video-search-trigger .video-search-label{display:none}}
 .video-search-trigger kbd {font:11px inherit;opacity:.65;white-space:nowrap}
 .video-command {box-sizing:border-box;width:min(520px,calc(100vw - 24px));padding:24px;border:1px solid var(--line,#777);border-radius:22px;background:var(--surface,#111);color:var(--ink,#fff)}
 .video-command::backdrop {background:#0008;backdrop-filter:blur(4px)}

@@ -2,6 +2,7 @@ import {openDialog,closeDialog} from './dialog-motion.js';
 import {mountPasswordRecovery} from './password-recovery.js';
 import {initUIMotion,motionRemove} from './ui-motion.js';
 import {requestSecurityCode} from './otp.js';
+import {syncSidebarNavigation} from './sidebar-nav.js';
 import {initVideoInteractions,videoEntrance,renderFlowDiagram} from './video-interactions.js';
 initUIMotion(document);
 initVideoInteractions(document,{onSearch:query=>navigateSchool('search',{query})});
@@ -10,13 +11,13 @@ import {mountAccountProviders} from './account-providers.js';
 import {sanitizeHtml,stripHtml} from './rich-html.js';
 import { cloud } from "./cloud.js";
 import { mountProviderLogin } from "./firebase-auth.js";
-import { initConnectivityGuard } from "./connectivity.js?v=0.42.1";
-import {summarize,exportBroadcast} from './broadcast.js?v=0.42.1';
-import {mountMailboxes} from './mailboxes.js?v=0.42.1';
-import {mountMailTest} from './mail-test.js?v=0.42.1';
-import { portals, portalRole } from "./portal.js?v=0.42.1";
-import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.42.1";
-import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.42.1';
+import { initConnectivityGuard } from "./connectivity.js?v=0.43.0";
+import {summarize,exportBroadcast} from './broadcast.js?v=0.43.0';
+import {mountMailboxes} from './mailboxes.js?v=0.43.0';
+import {mountMailTest} from './mail-test.js?v=0.43.0';
+import { portals, portalRole } from "./portal.js?v=0.43.0";
+import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.43.0";
+import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.43.0';
 import {lineIcon,bindIconMotion} from './interface-icons.js';
 import {isAppWindow,pwaDisplayModes} from './pwa.js';
 import {notify,confirmAction,promptLink} from './feedback.js';
@@ -56,7 +57,7 @@ window.addEventListener("hashchange", () => {
   cancelSessionRestore();
   cloud.logout();
   state.session = null;
-  state.schoolView = 'home';
+  state.schoolView = 'today';
   state.settingsOpen = false;
   state.selectedId = null;
   state.editingId = null;
@@ -82,7 +83,7 @@ const state = {
   settingsOpen: false,
   settingsTab: "personal",
   themePreview: null,
-  schoolView: 'home',
+  schoolView: 'today',
   schoolCreate: null,
   banner: { enabled: false, content: "" },
   accounts: [],
@@ -208,17 +209,19 @@ setInterval(syncPresence,45000);
 document.addEventListener('visibilitychange',syncPresence);
 let previousViewKey='';
 let revealedSession=null;
+let entryMotion=Promise.resolve();
 function render() {
   const key=JSON.stringify([activeRole,state.session?.id,state.sessionRestore,state.settingsOpen?state.settingsTab:'',state.adminView,state.schoolView,state.selectedId,state.editingId,state.session?.must_change_password]);
   renderContent();
   const view=app.querySelector('main');
   if(view)view.dataset.videoScope=key;
-  if(!state.session)revealedSession=null;
+  if(!state.session){revealedSession=null;syncSidebarNavigation(app,null);}
+  else if(!app.querySelector(':scope > .school-nav'))syncSidebarNavigation(app,state.session.id);
   if(key===previousViewKey)return;
   previousViewKey=key;
   const initial=Boolean(state.session&&!state.session.must_change_password&&revealedSession!==state.session.id);
   if(initial)revealedSession=state.session.id;
-  if(view)videoEntrance(view,{initial,key});
+  if(view)entryMotion=videoEntrance(view,{initial,key});
 }
 function renderContent() {
   disposeSchool();
@@ -261,7 +264,7 @@ async function finishLogin(profile,isCurrent) {
         if(!isCurrent())return;
         state.sessionRestore='ready';state.sessionRestoreError='';
         state.session={...profile,name:profile.display_name,permissions:access?.permissions||{},favorites:[]};
-        state.schoolView='home';state.loginLoading=true;
+        state.schoolView='today';state.loginLoading=true;
         state.announcements=[];state.countdowns=[];
         state.selectedId=null;state.editingId=null;
         render();
@@ -269,7 +272,18 @@ async function finishLogin(profile,isCurrent) {
       try{
         const {preferences,mailboxes,announcements,countdowns}=await loading;
         if(!isCurrent()||state.session?.id!==profile.id)return;
-        state.session.favorites=preferences?.favorites||[];
+        const favorites=preferences?.favorites||[],favoritesChanged=JSON.stringify(state.session.favorites)!==JSON.stringify(favorites);
+        state.session.favorites=favorites;
+        if(favoritesChanged)entryMotion.then(()=>{
+          if(!isCurrent()||state.session?.id!==profile.id)return;
+          const nav=app.querySelector(':scope > .school-nav');
+          if(!nav)return;
+          const focused=nav.contains(document.activeElement)?document.activeElement:null,key=focused?.dataset.navKey,toggle=focused?.hasAttribute('data-sidebar-toggle'),summary=focused?.matches('summary'),moreOpen=nav.querySelector('.nav-more')?.open;
+          nav.outerHTML=schoolNav(state.session,state.schoolView);bindSchoolNavigation();
+          const next=app.querySelector(':scope > .school-nav');
+          if(moreOpen)next.querySelector('.nav-more')?.setAttribute('open','');
+          (key?next.querySelector(`[data-nav-key="${CSS.escape(key)}"]`):toggle?next.querySelector('[data-sidebar-toggle]'):summary?next.querySelector('summary'):null)?.focus({preventScroll:true});
+        });
         if(mailboxes&&!mailboxes.some(x=>x.verified)&&!state.settingsOpen&&state.schoolView==='home'&&state.editingId===null&&!state.selectedId){state.settingsOpen=true;state.settingsTab='account';render();}
         state.announcements=announcements;state.countdowns=countdowns;
       }catch(error){if(isCurrent()&&state.session?.id===profile.id)toast(error.message,'error');}
@@ -335,7 +349,7 @@ function headerTemplate() {
   const isTeacher = ["teacher","assistant"].includes(state.session.role);
   return `
     <a class="skip-link" href="#main-content">跳至主要內容</a><header class="topbar">
-      <button class="wordmark" data-home aria-label="回到公告首頁"><img class="brand-mark small" src="./src/logo.svg" alt="" /><span><strong>704班級系統</strong><small>班級公告</small></span></button><span class="header-spacer" aria-hidden="true" style="margin-right:auto"></span>
+      <button class="wordmark" data-home aria-label="回到今天首頁"><img class="brand-mark small" src="./src/logo.svg" alt="" /><span><strong>704班級系統</strong><small>班級工作台</small></span></button><span class="header-spacer" aria-hidden="true" style="margin-right:auto"></span>
       <nav class="top-actions">
         <a class="secondary-button repo-button" href="https://github.com/easonlin2013927/704-class-system" target="_blank" rel="noopener noreferrer" aria-label="開啟 GitHub repo">GitHub ↗</a>
         <button class="icon-button animated-icon" data-home title="首頁" aria-label="首頁">${lineIcon('home',20)}</button>
@@ -455,10 +469,15 @@ function renderAccounts() {
 
 function navigateSchool(view,create=null){state.schoolView=view;state.schoolCreate=create;state.selectedId=null;state.editingId=null;state.settingsOpen=false;state.adminView='dashboard';render();}
 function renderSchool(){const board=state.schoolView==='board';app.innerHTML=board?'<main id="main-content" class="board-scene-shell" tabindex="-1"><div id="school-page" style="height:100%"></div></main>':`${headerTemplate()}<main id="main-content" class="page-shell school-shell" tabindex="-1"><div id="school-page"></div></main>`;if(!board)bindHeader();mountSchool({node:document.querySelector('#school-page'),user:state.session,view:state.schoolView,create:state.schoolCreate,notify:toast,navigate:navigateSchool});state.schoolCreate=null;}
-function goHome(){navigateSchool('home');}
+function goHome(){navigateSchool('today');}
+function bindSchoolNavigation(){
+  syncSidebarNavigation(app,state.session?.id);
+  const nav=app.querySelector(':scope > .school-nav');
+  if(nav){bindIconMotion(nav);nav.querySelectorAll('[data-school-view]').forEach(b=>b.addEventListener('click',()=>navigateSchool(b.dataset.schoolView)));}
+}
 function bindHeader() {
+  bindSchoolNavigation();
   bindIconMotion(document.querySelector('#app'));
-  document.querySelectorAll('[data-school-view]').forEach(b=>b.addEventListener('click',()=>navigateSchool(b.dataset.schoolView)));
   document.querySelector("#open-settings")?.addEventListener("click",()=>{state.schoolView='home';state.settingsOpen=true;state.settingsTab="personal";state.adminView="dashboard";state.selectedId=null;state.editingId=null;render();});
   document.querySelector("#open-accounts")?.addEventListener("click",()=>{state.schoolView='home';state.settingsOpen=false;state.adminView="accounts";state.editingId=null;state.selectedId=null;render();});
   document.querySelector('#open-health')?.addEventListener('click',()=>{state.schoolView='home';state.settingsOpen=false;state.adminView='health';state.editingId=null;state.selectedId=null;render();});

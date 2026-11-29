@@ -31,6 +31,7 @@ async page=>{
  check(mutations[0].challengeId==='proof'&&mutations[0].code==='123456','Actual password endpoint receives OTP proof');
  await page.keyboard.press('Escape');await page.locator('.topbar').waitFor();
  check(await page.locator('#change-password-form').count()===0,'Successful password change exits forced screen');
+ check(await page.locator('.school-nav [data-school-view=today]').getAttribute('aria-current')==='page','Required password change finishes on Today');
  await page.keyboard.press('Control+k');await page.locator('.video-command').waitFor();await page.locator('[data-command-close]').click();
  check(await page.locator('[data-video-search]').count()===1,'Authenticated dashboard exposes command search');
  mode='password';changed=false;await open();await submitPassword();

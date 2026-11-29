@@ -1,8 +1,7 @@
 import {openDialog,closeDialog} from './dialog-motion.js';
 // Video-inspired interactions preserve the existing controls and permission checks.
-const instances=new WeakMap(),results=new WeakMap(),entrances=new WeakMap();
+const instances=new WeakMap(),results=new WeakMap(),entrances=new WeakMap(),shellEntrances=new WeakMap();
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 let serial=0;
 
 export function setVideoResult(button,success){
@@ -33,25 +32,37 @@ export function renderFlowDiagram({title,nodes}){
 }
 
 export async function videoEntrance(element,{initial=false,key=''}={}){
- if(!element?.isConnected||reduced()||!element.animate)return;
+ if(!element?.isConnected||!element.animate)return;
+ const media=matchMedia('(prefers-reduced-motion: reduce)');
  const previous=entrances.get(element);
+ const shell=element.closest('#app')||element;
+ if(media.matches){shellEntrances.get(shell)?.cancel();entrances.set(element,{key});return;}
  if(previous?.key===key)return;
- previous?.animations.forEach(animation=>animation.cancel());
- const animations=[],state={key,animations};entrances.set(element,state);
+ shellEntrances.get(shell)?.cancel();
+ const animations=[],state={key,cancel:()=>{
+  media.removeEventListener('change',finish);
+  animations.forEach(animation=>animation.cancel());
+  if(entrances.get(element)===state)element.removeAttribute('data-video-entrance');
+  if(shellEntrances.get(shell)===state)shellEntrances.delete(shell);
+ }};
+ entrances.set(element,state);shellEntrances.set(shell,state);
  const animate=(node,frames,options)=>{
-  const animation=node.animate(frames,{duration:280,easing:'cubic-bezier(.2,.8,.2,1)',...options});
+  const animation=node.animate(frames,{easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards',...options});
   animations.push(animation);return animation.finished.catch(()=>{});
  };
- const media=matchMedia('(prefers-reduced-motion: reduce)');
  const finish=()=>{if(media.matches)animations.forEach(animation=>{try{animation.finish();}catch{animation.cancel();}});};
  media.addEventListener('change',finish);
  element.dataset.videoEntrance=initial?'reveal':'page';
  try{
-  const page=animate(element,initial?[{opacity:.2,clipPath:'circle(0% at 8% 8%)',borderRadius:'28px'},{opacity:1,clipPath:'circle(145% at 8% 8%)',borderRadius:'0px'}]:[{opacity:.25},{opacity:1}],{duration:initial?340:220});
+  if(initial){
+   const topbar=shell.querySelector('.topbar'),sidebar=shell.querySelector('.school-nav');
+   if(topbar)animate(topbar,[{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:220});
+   if(sidebar)animate(sidebar,[{opacity:0,transform:'translateX(-18px)'},{opacity:1,transform:'none'}],{duration:360,delay:30});
+  }
+  const page=animate(element,initial?[{opacity:.2,clipPath:'circle(0% at 8% 8%)',transform:'translateY(10px) scale(.985)'},{opacity:1,clipPath:'circle(145% at 8% 8%)',transform:'none'}]:[{opacity:.25},{opacity:1}],{duration:initial?430:220,delay:initial?70:0});
   await page;
  }finally{
-  media.removeEventListener('change',finish);
-  if(entrances.get(element)===state)element.removeAttribute('data-video-entrance');
+  state.cancel();
  }
 }
 
@@ -121,7 +132,7 @@ export function initVideoInteractions(root=document,{onSearch}={}){
   if(typeof onSearch==='function')for(const nav of root.querySelectorAll('.top-actions')){
    if(nav.querySelector('[data-video-search]'))continue;
    const button=doc.createElement('button');button.type='button';button.className='secondary-button video-search-trigger';button.dataset.videoSearch='';
-   button.innerHTML='搜尋 <kbd>Ctrl / ⌘ K</kbd>';button.addEventListener('click',openSearch);searchButtons.add(button);nav.prepend(button);
+   button.setAttribute('aria-label','全站搜尋');button.innerHTML='<svg class="video-search-symbol" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span class="video-search-label">搜尋</span><kbd>Ctrl / ⌘ K</kbd>';button.addEventListener('click',openSearch);searchButtons.add(button);nav.prepend(button);
   }
  };
  const openSearch=()=>{

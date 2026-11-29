@@ -21,6 +21,7 @@ const styles = [
   "feedback.css",
   "otp.css",
   "video-interactions.css",
+  "sidebar-nav.css",
 ];
 
 await rm("dist", { recursive: true, force: true });

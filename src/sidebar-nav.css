@@ -1,0 +1,23 @@
+.school-nav [data-sidebar-toggle]{display:none!important}
+.sidebar-tooltip{position:fixed;z-index:1000;max-width:min(240px,75vw);padding:7px 10px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:var(--ink);box-shadow:0 4px 16px #0003;font-size:12px;line-height:1.5;pointer-events:none}
+@media(min-width:921px){
+ :root #app[data-sidebar-collapsed] .school-nav [data-tooltip]::after{display:none}
+ :root #app[data-sidebar-collapsed]:has(>.topbar){grid-template-columns:248px minmax(0,1fr);transition:grid-template-columns 240ms cubic-bezier(.22,.61,.36,1)}
+ :root #app[data-sidebar-collapsed="true"]:has(>.topbar){grid-template-columns:72px minmax(0,1fr)}
+ :root #app[data-sidebar-collapsed]>.school-nav{min-width:0;width:100%;padding-inline:12px;overflow-x:hidden}
+ :root #app[data-sidebar-collapsed]>.school-nav::before{display:none}
+ :root #app[data-sidebar-collapsed] .school-nav [data-sidebar-toggle]{display:flex!important;align-items:center;justify-content:center;width:44px;min-height:42px;flex-shrink:0;align-self:flex-end;padding:10px;margin-bottom:8px;transition:background 140ms ease,transform 140ms ease}
+ :root #app[data-sidebar-collapsed] .school-nav [data-sidebar-toggle]:active{transform:scale(.9)}
+ :root #app[data-sidebar-collapsed] [data-sidebar-toggle] svg{display:block;flex-shrink:0;transition:transform 240ms cubic-bezier(.22,.61,.36,1)}
+ :root #app[data-sidebar-collapsed="true"] [data-sidebar-toggle] svg{transform:rotate(180deg)}
+ :root #app[data-sidebar-collapsed] .school-nav :is([data-school-view],.nav-more>summary){display:flex;align-items:center;gap:0;padding-inline:10px;min-width:0;overflow:hidden}
+ :root #app[data-sidebar-collapsed] .school-nav .nav-icon{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:0 0 24px;margin:0}
+ :root #app[data-sidebar-collapsed] .school-nav .nav-label{display:inline-block;flex:0 1 auto;width:180px;min-width:0;margin-left:10px;opacity:1;white-space:nowrap;overflow:hidden;transition:width 240ms cubic-bezier(.22,.61,.36,1),opacity 180ms ease,margin-left 240ms ease}
+ :root #app[data-sidebar-collapsed="true"] .school-nav .nav-label{width:0;margin-left:0;opacity:0}
+ :root #app[data-sidebar-collapsed="true"] .school-nav .nav-section-label{display:none}
+ :root #app[data-sidebar-collapsed="true"] .nav-more>summary::after{display:none}
+ :root #app[data-sidebar-collapsed] .school-nav :is(button,summary):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+}
+@media(prefers-reduced-motion:reduce){
+ :root #app[data-sidebar-collapsed]:has(>.topbar),:root #app[data-sidebar-collapsed] .school-nav .nav-label,:root #app[data-sidebar-collapsed] .school-nav [data-sidebar-toggle],:root #app[data-sidebar-collapsed] [data-sidebar-toggle] svg{transition:none!important}
+}
