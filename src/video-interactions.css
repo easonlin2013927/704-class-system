@@ -1,4 +1,9 @@
 /* The source videos inform timing and shape; interface colors inherit each theme. */
+.boot-screen:has(.video-boot-content){box-sizing:border-box;min-height:100dvh;display:grid;place-items:center;padding:24px;background:var(--page,#000);color:var(--ink,#fff)}
+.boot-screen>.video-boot-content{display:grid;justify-items:center;gap:12px;text-align:center}.video-boot-mark{width:88px;height:88px}.video-boot-status{margin:0;color:var(--muted,#aaa);font-size:.85rem}
+.video-boot-mark rect{stroke-dasharray:304;stroke-dashoffset:304;animation:video-boot-draw 700ms ease-out forwards}.video-boot-mark path{stroke-dasharray:180;stroke-dashoffset:180;animation:video-boot-draw 600ms 100ms ease-out forwards}
+@keyframes video-boot-draw{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.video-boot-mark rect,.video-boot-mark path{animation:none;stroke-dashoffset:0}}
 button:not(:disabled):active {transform:translateY(1px) scale(.98)}
 .video-menu-trigger {display:inline-grid;place-items:center;width:36px;min-height:36px;padding:0;border:1px solid var(--line,#777);border-radius:50%;background:var(--surface,#111);color:var(--ink,#fff);font-size:24px;line-height:1}
 .video-action-panel {position:fixed;inset:auto;margin:0;z-index:1000;box-sizing:border-box;display:grid;gap:4px;overflow:auto;padding:8px;border:1px solid var(--line,#777);border-radius:16px;background:var(--surface,#111);color:var(--ink,#fff);box-shadow:0 12px 40px #0003;animation:video-panel-in 220ms cubic-bezier(.2,.8,.2,1)}

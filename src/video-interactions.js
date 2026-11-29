@@ -48,10 +48,6 @@ export async function videoEntrance(element,{initial=false,key=''}={}){
  element.dataset.videoEntrance=initial?'reveal':'page';
  try{
   const page=animate(element,initial?[{opacity:.2,clipPath:'circle(0% at 8% 8%)',borderRadius:'28px'},{opacity:1,clipPath:'circle(145% at 8% 8%)',borderRadius:'0px'}]:[{opacity:.25},{opacity:1}],{duration:initial?340:220});
-  if(initial){
-   const cards=[...element.querySelectorAll('.summary-tile,.summary-grid>*,.today-metrics>*,.record-card,.announcement-card,.editor-card')].filter(node=>!node.parentElement.closest('.record-card,.announcement-card,.editor-card')).slice(0,8);
-   for(const [i,card] of cards.entries())animate(card,[{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:240,delay:i*14});
-  }
   await page;
  }finally{
   media.removeEventListener('change',finish);
@@ -63,6 +59,28 @@ export function initVideoInteractions(root=document,{onSearch}={}){
  if(instances.has(root))return instances.get(root);
  const doc=root.ownerDocument||root,win=doc.defaultView;
  const menus=new Set(),searchButtons=new Set(),processed=new WeakSet();let opened=null,searchDialog=null,searchReturn=null;
+ const metricValues=new Map(),metricAnimations=new Map(),metricMedia=win.matchMedia('(prefers-reduced-motion: reduce)');let metricScopes='';
+ const stopMetrics=()=>{for(const animation of metricAnimations.values())animation.cancel();metricAnimations.clear();};
+ const scanMetrics=()=>{
+  const scopes=[...(root.matches?.('[data-video-scope]')?[root]:[]),...root.querySelectorAll('[data-video-scope]')];
+  const nextScopes=JSON.stringify(scopes.map(node=>node.dataset.videoScope));
+  if(nextScopes!==metricScopes){metricScopes=nextScopes;metricValues.clear();stopMetrics();}
+  for(const [node,animation] of metricAnimations)if(!node.isConnected){animation.cancel();metricAnimations.delete(node);}
+  for(const node of root.querySelectorAll('[data-video-metric]')){
+   const text=node.textContent.trim(),key=JSON.stringify([node.closest('[data-video-scope]')?.dataset.videoScope||'',node.dataset.videoMetric]);
+   const value=/^[+-]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)%?$/.test(text)?Number(text.replace(/[,％%]/g,'')):null;
+   const previous=metricValues.get(key);metricValues.delete(key);metricValues.set(key,value);
+   if(metricValues.size>256)metricValues.delete(metricValues.keys().next().value);
+   if(previous===value)continue;
+   metricAnimations.get(node)?.cancel();metricAnimations.delete(node);
+   if(previous==null||value==null||metricMedia.matches||!node.animate)continue;
+   const animation=node.animate([{opacity:.35,translate:`0 ${value>previous?'8px':'-8px'}`},{opacity:1,translate:'0 0'}],{duration:180,easing:'cubic-bezier(.2,.8,.2,1)'});
+   metricAnimations.set(node,animation);
+   animation.finished.catch(()=>{}).finally(()=>{if(metricAnimations.get(node)===animation)metricAnimations.delete(node);});
+  }
+ };
+ const metricPreference=()=>{if(metricMedia.matches)stopMetrics();};
+ metricMedia.addEventListener('change',metricPreference);
  const visible=node=>node.isConnected&&!node.closest('[hidden]')&&node.getClientRects().length>0;
  const controls=panel=>[...panel.querySelectorAll('button,a[href]')].filter(node=>!node.disabled&&visible(node));
  const position=entry=>{
@@ -85,6 +103,7 @@ export function initVideoInteractions(root=document,{onSearch}={}){
   controls(entry.panel)[0]?.focus();
  };
  const scan=()=>{
+  scanMetrics();
   for(const button of searchButtons)if(!button.isConnected)searchButtons.delete(button);
   for(const entry of menus)if(!entry.trigger.isConnected){if(opened===entry)close();menus.delete(entry);}
   for(const host of root.querySelectorAll('[data-video-menu],.announcement-card .card-actions,.homework-row .school-actions')){
@@ -138,9 +157,9 @@ export function initVideoInteractions(root=document,{onSearch}={}){
  };
  const reposition=()=>{if(opened)position(opened);};
  const focusin=event=>{if(opened&&!opened.panel.contains(event.target)&&opened.trigger!==event.target)close();};
- const observer=new MutationObserver(scan);scan();observer.observe(root,{subtree:true,childList:true});
+ const observer=new MutationObserver(scan);scan();observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-video-scope','data-video-metric']});
  root.addEventListener('click',click);root.addEventListener('keydown',keydown,true);root.addEventListener('focusin',focusin);
  win.addEventListener('resize',reposition);win.addEventListener('scroll',reposition,true);
- const cleanup=()=>{observer.disconnect();close();searchDialog?.close();for(const button of searchButtons){button.removeEventListener('click',openSearch);button.remove();}searchButtons.clear();for(const {host,trigger,panel} of menus){while(panel.firstChild)host.insertBefore(panel.firstChild,trigger);trigger.remove();panel.remove();}menus.clear();root.removeEventListener('click',click);root.removeEventListener('keydown',keydown,true);root.removeEventListener('focusin',focusin);win.removeEventListener('resize',reposition);win.removeEventListener('scroll',reposition,true);instances.delete(root);};
+ const cleanup=()=>{observer.disconnect();stopMetrics();metricValues.clear();metricMedia.removeEventListener('change',metricPreference);close();searchDialog?.close();for(const button of searchButtons){button.removeEventListener('click',openSearch);button.remove();}searchButtons.clear();for(const {host,trigger,panel} of menus){while(panel.firstChild)host.insertBefore(panel.firstChild,trigger);trigger.remove();panel.remove();}menus.clear();root.removeEventListener('click',click);root.removeEventListener('keydown',keydown,true);root.removeEventListener('focusin',focusin);win.removeEventListener('resize',reposition);win.removeEventListener('scroll',reposition,true);instances.delete(root);};
  instances.set(root,cleanup);return cleanup;
 }

@@ -10,13 +10,13 @@ import {mountAccountProviders} from './account-providers.js';
 import {sanitizeHtml,stripHtml} from './rich-html.js';
 import { cloud } from "./cloud.js";
 import { mountProviderLogin } from "./firebase-auth.js";
-import { initConnectivityGuard } from "./connectivity.js?v=0.42.0";
-import {summarize,exportBroadcast} from './broadcast.js?v=0.42.0';
-import {mountMailboxes} from './mailboxes.js?v=0.42.0';
-import {mountMailTest} from './mail-test.js?v=0.42.0';
-import { portals, portalRole } from "./portal.js?v=0.42.0";
-import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.42.0";
-import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.42.0';
+import { initConnectivityGuard } from "./connectivity.js?v=0.42.1";
+import {summarize,exportBroadcast} from './broadcast.js?v=0.42.1';
+import {mountMailboxes} from './mailboxes.js?v=0.42.1';
+import {mountMailTest} from './mail-test.js?v=0.42.1';
+import { portals, portalRole } from "./portal.js?v=0.42.1";
+import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.42.1";
+import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.42.1';
 import {lineIcon,bindIconMotion} from './interface-icons.js';
 import {isAppWindow,pwaDisplayModes} from './pwa.js';
 import {notify,confirmAction,promptLink} from './feedback.js';
@@ -108,7 +108,7 @@ function cancelSessionRestore(){
 function renderSessionRestore(){
  document.title='704班級系統';
  if(state.sessionRestore==='checking'){
-  app.innerHTML='<main class="boot-screen" role="status" aria-live="polite"><div><span aria-hidden="true"></span>正在恢復登入狀態…</div></main>';
+  app.innerHTML='<main class="boot-screen" role="status" aria-live="polite"><div class="video-boot-content"><svg class="video-boot-mark" viewBox="0 0 128 128" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="26" y="26" width="76" height="76"/><path d="M37 51H51L41 77 M59 51H69V77H59Z M78 51V65H91 M88 51V77"/></g></svg><strong>704班級系統</strong><p class="video-boot-status">正在恢復登入狀態…</p></div></main>';
   return;
  }
  app.innerHTML=`<main class="boot-screen"><section class="editor-card"><h1>暫時無法確認登入狀態</h1><p role="alert">${escapeHtml(state.sessionRestoreError)}</p><div class="school-actions"><button class="secondary-button" id="session-restore-retry">重新確認</button><button class="secondary-button" id="session-restore-sign-in">使用帳號密碼登入</button></div></section></main>`;
@@ -211,9 +211,11 @@ let revealedSession=null;
 function render() {
   const key=JSON.stringify([activeRole,state.session?.id,state.sessionRestore,state.settingsOpen?state.settingsTab:'',state.adminView,state.schoolView,state.selectedId,state.editingId,state.session?.must_change_password]);
   renderContent();
+  const view=app.querySelector('main');
+  if(view)view.dataset.videoScope=key;
+  if(!state.session)revealedSession=null;
   if(key===previousViewKey)return;
   previousViewKey=key;
-  const view=app.querySelector('main');
   const initial=Boolean(state.session&&!state.session.must_change_password&&revealedSession!==state.session.id);
   if(initial)revealedSession=state.session.id;
   if(view)videoEntrance(view,{initial,key});

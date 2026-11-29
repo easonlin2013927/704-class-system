@@ -53,6 +53,8 @@ Search Console 的網站所有權驗證標記保留於根目錄 `index.html` 與
 
 ## 使用手冊
 
+工作台保留黑白線條風格，提供 704 啟動標誌、圓形揭幕、卡片依序進場及真實統計更新回饋。動畫不增加登入等待，並尊重裝置的減少動畫設定。
+
 - [學生使用手冊](docs/wiki/Student-Guide.md)
 - [教師使用手冊](docs/wiki/Teacher-Guide.md)
 - [小老師使用手冊](docs/wiki/Assistant-Guide.md)

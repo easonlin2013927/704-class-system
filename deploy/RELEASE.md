@@ -1,20 +1,14 @@
-# v0.42.0 主信箱驗證碼與工作台互動
+# v0.42.1 code.xr 工作台動態補強
 
-
-- 修改系統密碼、自行新增或修改信箱前，先收取管理員設定且已驗證主信箱的 6 位驗證碼。多筆符合條件時依 `created_at`、`id` 選最早一筆；沒有主信箱時改驗目前帳號密碼。
-- 驗證碼有效 5 分鐘、最多嘗試 5 次、60 秒後可重送。驗證碼綁定操作、提交資料、工作階段與主信箱且只能使用一次；驗證成功才執行操作。新信箱仍須另外完成 30 分鐘內的目的地址連結驗證，才可接收通知。
-- 忘記密碼只需填帳號，符合條件時寄驗證碼至主信箱；沒有主信箱須由管理員協助。公開回覆不揭露帳號或信箱狀態，重設成功後撤銷工作階段。
-- 沿用原 SMTP 與郵件佇列；一般通知開關不阻擋必要帳號郵件，排隊不等於送達。
-- 自行實作影片參考中的管理選單、搜尋快捷鍵、真實複製、送出結果回饋、流程圖及 OTP 階段。工作台採 340ms 圓形揭幕、卡片依序進場與 220ms 交叉淡入；保留 13 種主題、320px 手機版與減少動畫設定，未搬用影片素材或假統計。
-
-## API 升級與驗收
-
-API 由使用者在主機更新，沿用既有寄件設定。完成更新後須確認 `DEPLOY_OK v0.42.0`，並實際驗收驗證碼寄送、信箱驗證與密碼重設。前端發布與自動測試不代表 API 已上線或真實郵件已送達。
-
-[郵件與 API 更新說明](https://github.com/easonlin2013927/704-class-system/blob/main/docs/account-email.md)
+- 啟動與恢復登入時繪製 704 線條標誌。資料準備完成即進入系統，不增加固定等待。
+- 頁面揭幕後，非同步卡片依序進場；相同畫面與資料重繪不重播，帳號與畫面各有獨立識別。
+- 今天管理統計與科目平均僅在真實數值改變時短暫上下切換，不產生假數字。
+- 保留既有圓形揭幕、管理選單、快捷搜尋、OTP、對話框動畫、鍵盤操作及減少動畫設定。
+- 本版只更新前端。若尚未更新 v0.42.0 API，仍須完成原 API 更新才能使用 OTP；真實郵件驗收仍由使用者完成。
 
 ## 固定入口
 
-- 學生：https://easonlin2013927.github.io/704-class-system/student/
-- 教師：https://easonlin2013927.github.io/704-class-system/teacher/
-- 管理員：https://easonlin2013927.github.io/704-class-system/admin/
+- [學生](https://easonlin2013927.github.io/704-class-system/student/)
+- [教師](https://easonlin2013927.github.io/704-class-system/teacher/)
+- [管理員](https://easonlin2013927.github.io/704-class-system/admin/)
+- [API 與郵件更新說明](https://github.com/easonlin2013927/704-class-system/blob/main/docs/account-email.md)

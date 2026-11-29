@@ -2,7 +2,7 @@
 const active=new WeakMap(),busy=new WeakMap(),instances=new WeakMap();
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const excluded='[data-feature-motion],[data-video-entrance],.sticky-note,.chat-bubble,.podium-entry,.collection-student-status';
-const items='[data-motion],.announcement-card,.record-card,.editor-card,.empty-state,.bulk-toolbar,.batch-toolbar,.pwa-install-banner,.offline-banner';
+const items='[data-motion],.announcement-card,.record-card,.editor-card,.summary-tile,.empty-state,.bulk-toolbar,.batch-toolbar,.pwa-install-banner,.offline-banner';
 const values='[data-motion="value"],.status-badge,[data-countdown-at],#profile-avatar';
 
 function animate(element,frames,options={}){
@@ -53,11 +53,14 @@ export function initUIMotion(root=document){
  const allowed=node=>node instanceof Element&&!node.closest(excluded);
  const keyFor=node=>{
   const owner=node.closest('[data-motion-list]');
-  const key=node.dataset.motionKey||node.id||node.querySelector('[data-id],[data-open],[data-edit-countdown],[data-edit-account]')?.outerHTML;
-  return key?`${location.hash}|${owner?.dataset.motionList||node.className}|${key}`:null;
+  const scope=node.closest('[data-video-scope]')?.dataset.videoScope||location.hash;
+  const label=node.matches('.summary-tile')?':scope > small':node.matches('.editor-card')?':scope > :is(h1,h2,h3,h4,h5,h6)':null;
+  const heading=label?[...node.querySelectorAll(label)].find(heading=>heading.getClientRects().length&&getComputedStyle(heading).visibility!=='hidden')?.innerText.trim():null;
+  const key=node.dataset.motionKey||node.id||heading||node.querySelector('[data-id],[data-open],[data-edit-countdown],[data-edit-account]')?.outerHTML;
+  return key?JSON.stringify([scope,owner?.dataset.motionList||node.className,key]):null;
  };
  const remember=node=>snapshots.set(node,node.matches('#profile-avatar')?node.innerHTML:node.textContent);
- const scan=container=>{
+ const scan=(container,batch={count:0})=>{
   if(!(container instanceof Element||container instanceof Document))return;
   for(const control of container.querySelectorAll('button[title],a[title]')){
    if(!control.title)continue;
@@ -76,14 +79,13 @@ export function initUIMotion(root=document){
    wrap.append(toggle);
   }
   const nodes=[...(container instanceof Element&&container.matches(items)?[container]:[]),...container.querySelectorAll(items)];
-  let count=0;
   for(const node of nodes){
    if(!allowed(node)||seen.has(node))continue;
    seen.add(node);
    if(node.hidden||node.dataset.motion==='value'||node.closest('[data-motion="page"]')!==node&&node.matches('.editor-card')&&node.parentElement?.closest('.editor-card'))continue;
    const key=keyFor(node);if(key&&keys.has(key))continue;
    if(key){keys.set(key,true);if(keys.size>600)keys.delete(keys.keys().next().value);}
-   if(count<12)track(motionEnter(node,{delay:count++*22}));
+   if(batch.count<12)track(motionEnter(node,{delay:batch.count++*22}));
   }
   const valueNodes=[...(container instanceof Element&&container.matches(values)?[container]:[]),...container.querySelectorAll(values)];
   for(const node of valueNodes)if(allowed(node)&&!snapshots.has(node))remember(node);
@@ -91,14 +93,16 @@ export function initUIMotion(root=document){
  };
  scan(root);
  const observer=new MutationObserver(records=>{
-  const changed=new Set();
+  const changed=new Set(),batch={count:0};
   for(const record of records){
    const target=record.target instanceof Element?record.target:record.target.parentElement;
    if(!allowed(target))continue;
    if(record.type==='childList'){
     const value=target.closest(values);if(value&&snapshots.has(value))changed.add(value);
     for(const node of record.removedNodes)if(node instanceof Element){active.get(node)?.cancel();for(const child of node.querySelectorAll(items))active.get(child)?.cancel();}
-    for(const node of record.addedNodes)if(node instanceof Element)scan(node);
+    for(const node of record.addedNodes)if(node instanceof Element)scan(node,batch);
+   }else if(record.attributeName==='data-video-entrance'&&!target.hasAttribute('data-video-entrance')){
+    scan(target,batch);
    }else if(record.attributeName==='disabled'&&target.matches('button')){
     if(target.disabled&&target.hasAttribute('data-motion-ready')&&(target.type==='submit'||target.closest('form')))setMotionBusy(target,true);
     else if(!target.disabled){setMotionBusy(target,false);target.dataset.motionReady='';}
@@ -119,7 +123,7 @@ export function initUIMotion(root=document){
    if(next!==snapshots.get(node)){remember(node);track(animate(node,[{opacity:.45},{opacity:1}],{duration:120}));}
   }
  });
- observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','open','disabled','aria-selected','aria-current','aria-pressed','aria-invalid','class']});
+ observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','open','disabled','aria-selected','aria-current','aria-pressed','aria-invalid','class','data-video-entrance']});
  const media=matchMedia('(prefers-reduced-motion: reduce)');
  const cancel=()=>{for(const animation of running)animation.cancel();running.clear();};
  const onPreference=()=>{if(media.matches)for(const animation of running){try{animation.finish();}catch{animation.cancel();}}};
