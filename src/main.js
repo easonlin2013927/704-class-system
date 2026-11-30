@@ -11,13 +11,13 @@ import {mountAccountProviders} from './account-providers.js';
 import {sanitizeHtml,stripHtml} from './rich-html.js';
 import { cloud } from "./cloud.js";
 import { mountProviderLogin } from "./firebase-auth.js";
-import { initConnectivityGuard } from "./connectivity.js?v=0.44.0";
-import {summarize,exportBroadcast} from './broadcast.js?v=0.44.0';
-import {mountMailboxes} from './mailboxes.js?v=0.44.0';
-import {mountMailTest} from './mail-test.js?v=0.44.0';
-import { portals, portalRole } from "./portal.js?v=0.44.0";
-import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.44.0";
-import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.44.0';
+import { initConnectivityGuard } from "./connectivity.js?v=0.44.1";
+import {summarize,exportBroadcast} from './broadcast.js?v=0.44.1';
+import {mountMailboxes} from './mailboxes.js?v=0.44.1';
+import {mountMailTest} from './mail-test.js?v=0.44.1';
+import { portals, portalRole } from "./portal.js?v=0.44.1";
+import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.44.1";
+import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.44.1';
 import {lineIcon,bindIconMotion} from './interface-icons.js';
 import {isAppWindow,pwaDisplayModes} from './pwa.js';
 import {notify,confirmAction,promptLink} from './feedback.js';
@@ -301,7 +301,7 @@ function renderLogin() {
   app.innerHTML = `
     <main class="login-shell">
       <header class="login-masthead"><span class="portal-emblem">704</span><span>704班級系統</span><a class="repo-button" href="https://github.com/easonlin2013927/704-class-system" target="_blank" rel="noopener noreferrer">GitHub ↗</a><span class="portal-status"><i></i> 班級系統連線中</span></header>
-      ${state.marquee.enabled && state.marquee.content ? `<div class="login-marquee site-marquee" role="status"><strong>最新消息</strong><span>${escapeHtml(state.marquee.content)}</span></div>` : ""}
+      ${marqueeMarkup(true)}
       <div class="login-center">
         <section class="login-slogan rich-content" aria-label="登入標語" ${state.banner.enabled && stripHtml(state.banner.content).trim() ? "" : "hidden"}>${sanitizeHtml(state.banner.content)}</section>
       <section class="login-panel">
@@ -361,7 +361,7 @@ ${state.session.role==='admin'&&state.session.permissions?.site_settings?`<butto
 <button class="secondary-button header-action" id="open-settings">${lineIcon('settings',18)}<span>設定</span></button>
         <button class="icon-button animated-icon" id="logout" title="登出" aria-label="登出">${lineIcon('logout',20)}</button>
       </nav>
-    </header>${state.marquee.enabled && state.marquee.content ? `<div class="site-marquee" role="status"><strong>最新消息</strong><span>${escapeHtml(state.marquee.content)}</span></div>` : ""}${schoolNav(state.session,state.schoolView)}`;
+    </header>${marqueeMarkup()}${schoolNav(state.session,state.schoolView)}`;
 }
 
 function renderMaintenance() {
@@ -811,6 +811,12 @@ async function prepareArticleImage(file) {
   } finally { bitmap.close(); }
 }
 
+function marqueeMarkup(login=false){
+ if(!state.marquee.enabled||!state.marquee.content)return '';
+ const content=state.marquee.content;
+ return `<div class="${login?'login-marquee ':''}site-marquee" role="status" tabindex="0" style="--marquee-duration:${20+content.length*.2}s"><strong>最新消息</strong><span><span data-marquee-text>${escapeHtml(content)}</span></span></div>`;
+}
+
 async function refreshBanner() {
   try {
     state.banner = await cloud.publicBanner();
@@ -823,9 +829,9 @@ async function refreshBanner() {
       }
       const masthead=document.querySelector(".login-masthead");
       document.querySelector(".login-marquee")?.remove();
-      if(masthead && state.marquee.enabled && state.marquee.content){const ticker=document.createElement("div");ticker.className="login-marquee site-marquee";ticker.innerHTML=`<strong>最新消息</strong><span>${escapeHtml(state.marquee.content)}</span>`;masthead.after(ticker);}
+      if(masthead)masthead.insertAdjacentHTML("afterend",marqueeMarkup(true));
     }
-    if(state.session){const topbar=document.querySelector(".topbar");document.querySelector(".site-marquee:not(.login-marquee)")?.remove();if(topbar&&state.marquee.enabled&&state.marquee.content){const ticker=document.createElement("div");ticker.className="site-marquee";ticker.setAttribute("role","status");ticker.innerHTML=`<strong>最新消息</strong><span>${escapeHtml(state.marquee.content)}</span>`;topbar.after(ticker);}}
+    if(state.session){const topbar=document.querySelector(".topbar");document.querySelector(".site-marquee:not(.login-marquee)")?.remove();if(topbar)topbar.insertAdjacentHTML("afterend",marqueeMarkup());}
   } catch {
     // Login remains usable if the public banner endpoint is temporarily unavailable.
   }
