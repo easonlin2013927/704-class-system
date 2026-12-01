@@ -71,7 +71,7 @@ export function exchangeProviderLogin(sdk, auth, portal, remember, exchange, onS
   },provider);
 }
 
-export async function mountProviderLogin(button, portal, onProfile, onError,provider='google',configPromise) {
+export async function mountProviderLogin(button, portal, onProfile, onError,provider='google',configPromise,captcha) {
   const name=loginProviders[provider].name;
   const config = await (configPromise||cloud.authConfig()).catch(() => null);
   if (!button.isConnected || !config?.firebase?.enabled || config.firebase.bindingRequired!==true) return;
@@ -99,12 +99,14 @@ export async function mountProviderLogin(button, portal, onProfile, onError,prov
     const otherButtons=[...document.querySelectorAll('#login-form [type="submit"],#google-login,#github-login,#microsoft-login')].filter(control=>control!==button&&!control.disabled);
     otherButtons.forEach(control=>control.disabled=true);
     try {
+      const captchaToken=captcha?.getToken();
       const remember = !!document.querySelector('#login-form [name="remember"]')?.checked;
       const profile = await exchangeProviderLogin(firebase.sdk, firebase.auth, portal, remember,
-        (token, role, save,provider) => cloud.loginFirebase(token, role, save,provider),message=>{if(button.isConnected)button.textContent=message;},provider);
+        (token, role, save,provider) => cloud.loginFirebase(token, role, save,provider,captchaToken),message=>{if(button.isConnected)button.textContent=message;},provider);
       if (button.isConnected) await onProfile(profile);
     } catch (error) { onError(providerLoginError(error,provider)); }
     finally {
+      captcha?.reset();
       button.disabled = false;
       providerButtonLabel(button,`使用 ${name} 登入`,provider);
       otherButtons.forEach(control=>control.disabled=false);

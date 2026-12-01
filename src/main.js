@@ -11,13 +11,14 @@ import {mountAccountProviders} from './account-providers.js';
 import {sanitizeHtml,stripHtml} from './rich-html.js';
 import { cloud } from "./cloud.js";
 import { mountProviderLogin } from "./firebase-auth.js";
-import { initConnectivityGuard } from "./connectivity.js?v=0.44.1";
-import {summarize,exportBroadcast} from './broadcast.js?v=0.44.1';
-import {mountMailboxes} from './mailboxes.js?v=0.44.1';
-import {mountMailTest} from './mail-test.js?v=0.44.1';
-import { portals, portalRole } from "./portal.js?v=0.44.1";
-import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.44.1";
-import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.44.1';
+import {mountLoginCaptcha} from './login-captcha.js';
+import { initConnectivityGuard } from "./connectivity.js?v=0.45.0";
+import {summarize,exportBroadcast} from './broadcast.js?v=0.45.0';
+import {mountMailboxes} from './mailboxes.js?v=0.45.0';
+import {mountMailTest} from './mail-test.js?v=0.45.0';
+import { portals, portalRole } from "./portal.js?v=0.45.0";
+import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.45.0";
+import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.45.0';
 import {lineIcon,bindIconMotion} from './interface-icons.js';
 import {isAppWindow,pwaDisplayModes} from './pwa.js';
 import {notify,confirmAction,promptLink} from './feedback.js';
@@ -210,6 +211,7 @@ document.addEventListener('visibilitychange',syncPresence);
 let previousViewKey='';
 let revealedSession=null;
 let entryMotion=Promise.resolve();
+let loginCaptcha=null;
 function render() {
   const key=JSON.stringify([activeRole,state.session?.id,state.sessionRestore,state.settingsOpen?state.settingsTab:'',state.adminView,state.schoolView,state.selectedId,state.editingId,state.session?.must_change_password]);
   renderContent();
@@ -224,6 +226,7 @@ function render() {
   if(view)entryMotion=videoEntrance(view,{initial,key});
 }
 function renderContent() {
+  loginCaptcha?.dispose();loginCaptcha=null;
   disposeSchool();
   if(!state.session || state.themePreview?.accountId!==state.session.id)state.themePreview=null;
   applyTheme(state.themePreview?.theme || state.session?.theme || "dark");
@@ -309,6 +312,7 @@ function renderLogin() {
           <div class="portal-pill"><span></span>${portal.eyebrow}</div>
           <h1>${portal.title}</h1>
           <p class="muted">${portal.description}</p>
+          <div id="login-captcha" class="login-captcha" tabindex="-1" aria-label="登入人機驗證" hidden></div>
           <div class="login-provider-buttons" role="group" aria-label="其他登入方式">
           <button type="button" id="google-login" class="secondary-button" hidden>使用 Google 登入</button>
           <button type="button" id="github-login" class="secondary-button" hidden>使用 GitHub 登入</button>
@@ -329,20 +333,25 @@ function renderLogin() {
     </main>`;
 
   mountPasswordRecovery(document.querySelector('.login-card'),activeRole);
-  const authConfig=cloud.authConfig();
   const loginComplete=async profile=>{await finishLogin(profile);if(state.session?.id===profile.id)toast('登入成功','success',{presentation:'banner'});};
   const loginFailed=error=>{state.session=null;cloud.logout();toast(error.message,'error',{presentation:'banner',title:'登入失敗'});};
-  for(const provider of ['google','github','microsoft'])mountProviderLogin(document.querySelector('#'+provider+'-login'), activeRole, loginComplete, loginFailed,provider,authConfig).catch(error=>toast(error.message,'error',{presentation:'banner',title:'登入服務暫時無法使用'}));
+  let captcha;
+  const loadConfig=()=>{
+    const config=cloud.authConfig(),verification={getToken:()=>captcha.getToken(),reset:()=>captcha.reset()};
+    for(const provider of ['google','github','microsoft'])mountProviderLogin(document.querySelector('#'+provider+'-login'), activeRole, loginComplete, loginFailed,provider,config,verification).catch(error=>toast(error.message,'error',{presentation:'banner',title:'登入服務暫時無法使用'}));
+    return config;
+  };
+  captcha=loginCaptcha=mountLoginCaptcha(document.querySelector('#login-captcha'),loadConfig);
   document.querySelector("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const button = event.currentTarget.querySelector('[type="submit"]');
     button.disabled = true;
     try {
-      const profile = await cloud.login(data.get("account"), data.get("password"), activeRole, data.has("remember"));
+      const profile = await cloud.login(data.get("account"), data.get("password"), activeRole, data.has("remember"),captcha.getToken());
       await loginComplete(profile);
     } catch (error) { loginFailed(error); }
-    finally { button.disabled = false; }
+    finally { captcha.reset();button.disabled = false; }
   });
 }
 

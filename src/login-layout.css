@@ -57,3 +57,4 @@
   .login-center,.login-center:has(.login-slogan[hidden]){grid-template-columns:minmax(0,1fr)!important;gap:30px!important}
   .login-slogan{max-width:100%!important}
 }
+.login-captcha{margin:20px 0;min-width:0}.login-captcha[hidden]{display:none!important}.login-captcha-widget{display:flex;justify-content:center}.login-captcha .helper{margin:10px 0;font-size:13px}.login-captcha:focus-visible{outline:2px solid var(--accent);outline-offset:4px}

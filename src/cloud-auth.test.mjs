@@ -32,6 +32,8 @@ await cloud.bindProvider('microsoft',{token:'microsoft-token',current_password:'
 await cloud.unlinkProvider('microsoft',{current_password:'fixture-password'});
 await cloud.loginFirebase('microsoft-token','teacher',true,'microsoft');
 assert.deepEqual(exchanges.at(-1),{token:'microsoft-token',portal:'teacher',remember:true,provider:'microsoft'});
+await cloud.loginFirebase('google-token','student',false,'google','captcha-fixture');
+assert.deepEqual(exchanges.at(-1),{token:'google-token',portal:'student',remember:false,provider:'google',captchaToken:'captcha-fixture'});
 assert.deepEqual(await cloud.school('permissions'),{ok:true},'Provider management must retain the local bearer token');
 const controller=new AbortController();
 globalThis.fetch=async(url,options)=>{

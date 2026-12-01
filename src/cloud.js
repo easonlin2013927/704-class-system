@@ -61,9 +61,9 @@ export const cloud = {
   providers(){return request('/account/providers');},
   bindProvider(provider,value){return request('/account/providers/'+encodeURIComponent(provider),{method:'POST',body:JSON.stringify(value)});},
   unlinkProvider(provider,value){return request('/account/providers/'+encodeURIComponent(provider),{method:'DELETE',body:JSON.stringify(value)});},
-  async loginFirebase(firebaseToken,portal,remember=false,provider='google'){
+  async loginFirebase(firebaseToken,portal,remember=false,provider='google',captchaToken){
     token=null;
-    const result=await request('/auth/firebase',{method:'POST',body:JSON.stringify({token:firebaseToken,portal,remember,provider})});
+    const result=await request('/auth/firebase',{method:'POST',body:JSON.stringify({token:firebaseToken,portal,remember,provider,...(captchaToken?{captchaToken}:{})})});
     token=result.token;
     return result.profile;
   },
@@ -123,9 +123,9 @@ export const cloud = {
     const entry=await request('/school/profile-files',{method:'POST',body:JSON.stringify({kind,type:file.type,size:file.size})}),chunkSize=4*1024*1024;
     for(let offset=0;offset<file.size||offset===0;offset+=chunkSize){const part=file.slice(offset,Math.min(file.size,offset+chunkSize)),complete=offset+part.size>=file.size,response=await fetch(config.url.replace(/\/$/,'')+'/school/profile-files/'+entry.id+'?complete='+complete,{method:'PATCH',credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/octet-stream'},body:part}),result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.message||'圖片上傳失敗');onProgress(file.size?Math.min(100,Math.floor((offset+part.size)/file.size*100)):100);if(complete)return result.url;}
   },
-  async login(email, password, portal, remember=false) {
+  async login(email, password, portal, remember=false,captchaToken) {
     token = null;
-    const result = await request("/login", { method: "POST", body: JSON.stringify({ email, password, portal, remember }) });
+    const result = await request("/login", { method: "POST", body: JSON.stringify({ email, password, portal, remember,...(captchaToken?{captchaToken}:{}) }) });
     token = result.token;
     return result.profile;
   },

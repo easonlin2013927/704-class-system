@@ -1,0 +1,57 @@
+let loading,sequence=0;
+
+function loadRecaptcha(){
+ if(window.grecaptcha?.render)return Promise.resolve(window.grecaptcha);
+ if(loading)return loading;
+ loading=new Promise((resolve,reject)=>{
+  const callback='recaptcha704Ready'+(++sequence),script=document.createElement('script');
+  const finish=error=>{clearTimeout(timer);delete window[callback];script.onerror=null;if(error){script.remove();reject(error);}else resolve(window.grecaptcha);};
+  const timer=setTimeout(()=>finish(new Error('無法載入 Google 驗證，請檢查網路後重試。')),12000);
+  window[callback]=()=>finish(window.grecaptcha?.render?null:new Error('無法載入 Google 驗證，請重試。'));
+  script.src='https://www.google.com/recaptcha/api.js?render=explicit&hl=zh-TW&onload='+callback;
+  script.async=true;script.defer=true;
+  script.onerror=()=>finish(new Error('無法載入 Google 驗證，請檢查網路或阻擋設定後重試。'));
+  document.head.append(script);
+ }).catch(error=>{loading=null;throw error;});
+ return loading;
+}
+
+export function mountLoginCaptcha(host,loadConfig){
+ let disposed=false,ready=false,enabled=false,token='',widgetId=null,sdk;
+ host.innerHTML='<div class="login-captcha-widget" data-captcha-widget></div><p class="helper" role="status" data-captcha-status></p><button type="button" class="secondary-button" data-captcha-retry hidden>重試驗證</button>';
+ const widget=host.querySelector('[data-captcha-widget]'),status=host.querySelector('[data-captcha-status]'),retry=host.querySelector('[data-captcha-retry]');
+ const connected=()=>!disposed&&host.isConnected;
+ const reset=()=>{token='';if(widgetId!==null&&connected()){sdk.reset(widgetId);status.textContent='請重新完成「我不是機器人」驗證。';}};
+ const start=async()=>{
+  ready=false;retry.hidden=true;status.textContent='正在載入 Google 驗證…';
+  try{
+   const config=await loadConfig();
+   if(!connected())return;
+   enabled=config?.recaptcha?.enabled===true;
+   host.hidden=!enabled;
+   if(!enabled){ready=true;return;}
+   if(!config.recaptcha.siteKey)throw new Error('驗證服務尚未設定完成，請聯絡管理員。');
+   sdk=await loadRecaptcha();if(!connected())return;
+   widgetId=sdk.render(widget,{
+    sitekey:config.recaptcha.siteKey,theme:getComputedStyle(document.documentElement).colorScheme.includes('dark')?'dark':'light',
+    size:host.clientWidth<304?'compact':'normal',
+    callback:value=>{if(connected()){token=value;status.textContent='驗證完成。';retry.hidden=true;}},
+    'expired-callback':()=>{if(connected()){token='';status.textContent='驗證已過期，請重新勾選。';}},
+    'error-callback':()=>{if(connected()){token='';status.textContent='無法連接 Google 驗證，請重試。';retry.hidden=false;}},
+   });
+   ready=true;status.textContent='登入前請先完成「我不是機器人」驗證。';
+  }catch(error){if(connected()){host.hidden=false;status.textContent=error.message||'無法載入驗證服務，請重試。';retry.hidden=false;}}
+ };
+ retry.onclick=()=>{if(widgetId===null)start();else{reset();retry.hidden=true;}};
+ start();
+ return {
+  getToken(){
+   if(!connected()||!ready)throw new Error('驗證服務尚未就緒，請稍候或按「重試驗證」。');
+   if(!enabled)return '';
+   if(!token){host.focus();throw new Error('請先完成「我不是機器人」驗證。');}
+   return token;
+  },
+  reset,
+  dispose(){reset();disposed=true;retry.onclick=null;},
+ };
+}

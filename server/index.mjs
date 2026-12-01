@@ -15,11 +15,13 @@ import {migrateEnhancements,enhancementRoutes,authorizeEnhancedSchoolRoute,publi
 import {migrateSystemCenter} from './system-center.mjs';
 import {createClassroom,markClassPresence} from './classroom.mjs';
 import {createFirebaseAuth,migrateFirebaseAuth} from './firebase-auth.mjs';
+import {createRecaptcha} from './recaptcha.mjs';
 import {createAccountEmail,migrateAccountEmail,sameAccount} from './account-email.mjs';
 const origin = process.env.ALLOWED_ORIGIN;
 if (!origin) throw new Error("ALLOWED_ORIGIN is required");
 const attempts = new Map();
 const firebaseAuth=createFirebaseAuth(db);
+const recaptcha=createRecaptcha();
 const accountEmail=createAccountEmail(db);
 const classroom=createClassroom(db);
 const categories = new Set(["important","academic","activity","general"]);
@@ -91,13 +93,15 @@ const server = createServer(async (req,res) => {
  const path = new URL(req.url,"http://localhost").pathname;
  if (path === "/health" && req.method === "GET") { await db.query("select 1"); return send(200,{status:"ok"}); }
  if(req.method==="GET"&&await serveProfileFile(path,res))return;
- if(path==='/public/auth-config'&&req.method==='GET')return send(200,firebaseAuth.config());
+ if(path==='/public/auth-config'&&req.method==='GET')return send(200,{...firebaseAuth.config(),recaptcha:recaptcha.config()});
  if(path==='/auth/email/password-reset/request'&&req.method==='POST')return send(202,await accountEmail.requestReset(await body(req)));
  if(path==='/auth/email/password-reset/code/confirm'&&req.method==='POST')return send(200,await accountEmail.confirmCodeReset(await body(req)));
  if(path==='/auth/email/password-reset/confirm'&&req.method==='POST')return send(200,await accountEmail.confirmReset(await body(req)));
  if(path==='/auth/email/verify-confirm'&&req.method==='POST')return send(200,await accountEmail.confirmVerification(await body(req)));
  if(path==='/auth/firebase'&&req.method==='POST'){
- const data=await body(req),binding=await firebaseAuth.login(data);
+ const data=await body(req);
+ await recaptcha.verify(data?.captchaToken);
+ const binding=await firebaseAuth.login(data);
  const token=randomBytes(32).toString('hex');
  await db.query("insert into sessions704(token_hash,account_id,expires_at,user_agent,firebase_user_id,firebase_email,firebase_binding_id) values($1,$2,case when $3 then 'infinity'::timestamptz else now()+interval '8 hours' end,$4,$5,$6,$7)",[digest(token),binding.account.id,data.remember===true,String(req.headers['user-agent']||'').slice(0,500),binding.userId,binding.email,binding.bindingId]);
  return send(200,{token,remembered:data.remember===true,profile:profile(binding.account)});
@@ -109,6 +113,7 @@ const server = createServer(async (req,res) => {
  }
  if (path === "/login" && req.method === "POST") {
  const data = await body(req);
+ await recaptcha.verify(data?.captchaToken);
  const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
  if (!email || typeof data.password !== "string") fail(400,"請輸入有效帳號密碼");
  const record = attempts.get(email);
