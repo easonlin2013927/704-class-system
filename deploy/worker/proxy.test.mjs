@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 import {proxyRequest} from './proxy.mjs';
 const origin='https://easonlin2013927.github.io',base='https://example.workers.dev';
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=3600','Set-Cookie':'never=forward'}});
+test('password reset code verification preserves body, error and no-store without creating a session',async()=>{
+ const path='/auth/email/password-reset/code/verify',body=JSON.stringify({challengeId:'11111111-1111-4111-8111-111111111111',code:'000000'});
+ const response=await proxyRequest(new Request(base+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body}),{fetchUpstream:async(url,options)=>{assert.equal(new URL(url).pathname,path);assert.equal(new TextDecoder().decode(options.body),body);return json({message:'驗證碼錯誤',code:'SECURITY_CODE_INVALID'},400);}});
+ assert.equal(response.status,400);assert.equal((await response.json()).code,'SECURITY_CODE_INVALID');assert.equal(response.headers.get('Cache-Control'),'no-store');assert.equal(response.headers.get('Set-Cookie'),null);
+ assert.equal((await proxyRequest(new Request(base+'/auth/email/password-reset/code/arbitrary'))).status,404);
+});
 
 test('classroom replies, reminders and chat receipt routes preserve authorization',async()=>{
  const id='11111111-1111-4111-8111-111111111111';

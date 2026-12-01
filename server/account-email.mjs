@@ -4,6 +4,7 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
 const invalid=()=>fail(400,'連結無效或已過期，請重新要求寄送');
 const normalize=value=>typeof value==='string'?value.trim().toLowerCase():'';
 const generic={ok:true,delivery:'email'};
+const challengeIdPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const sameAccount=(first,second)=>typeof first==='string'&&typeof second==='string'&&first.replaceAll('-','').toLowerCase()===second.replaceAll('-','').toLowerCase();
 
 export async function migrateAccountEmail(db){await db.query(`
@@ -99,18 +100,18 @@ export function createAccountEmail(db,{env=process.env,actionUrl='https://easonl
   if(action!=='PASSWORD_CHANGE'&&(!payload.address||payload.address.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.address)))fail(400,'請輸入有效的電子郵件地址');
   return transaction(async c=>{const account=(await c.query('select * from accounts704 where id=$1 for update',[user.id])).rows[0];if(!account||account.disabled)fail(401,'登入已失效');const box=await primary(c,user.id);if(box)configured();if(!sessionHash||(await c.query('select 1 from sessions704 where account_id=$1 and token_hash=$2 and expires_at>now()',[user.id,sessionHash])).rows.length===0)fail(401,'登入已失效');return issue(c,account,box,action,payload,sessionHash);});
  }
- async function consumeSecurityCode(c,user,action,payload,value,sessionHash){
-  if(typeof value?.challengeId!=='string'||!/^[0-9a-f-]{36}$/i.test(value.challengeId))codeInvalid();
+ async function consumeSecurityCode(c,user,action,payload,value,sessionHash,consume=true){
+  if(typeof value?.challengeId!=='string'||!challengeIdPattern.test(value.challengeId))codeInvalid();
   const account=(await c.query('select * from accounts704 where id=$1 for update',[user.id])).rows[0],row=(await c.query('select *,expires_at>now() as active from account_security_codes704 where id=$1 for update',[value.challengeId])).rows[0],box=await primary(c,user.id);
   if(row?.account_id===user.id&&row.attempts>=5)codeInvalid(true);
-  if(!account||account.disabled||!row||!row.active||row.consumed_at||row.account_id!==user.id||row.action!==action||row.session_hash!==(sessionHash||null)||String(row.security_epoch)!==String(account.security_epoch)||(row.mode==='password'?Boolean(box):!box||box.id!==row.mailbox_id||box.address!==row.address))codeInvalid();
+  if(!account||account.disabled||!row||!row.active||row.consumed_at||row.account_id!==user.id||row.action!==action||(action==='PASSWORD_RESET'&&row.mode!=='otp')||row.session_hash!==(sessionHash||null)||String(row.security_epoch)!==String(account.security_epoch)||(row.mode==='password'?Boolean(box):!box||box.id!==row.mailbox_id||box.address!==row.address))codeInvalid();
   const canonical=JSON.stringify(payloadFor(action,payload));
   if(action==='PASSWORD_CHANGE'?!await verify(canonical,row.payload_hash):row.payload_hash!==digest(canonical))codeInvalid();
   if(sessionHash&&(await c.query('select 1 from sessions704 where account_id=$1 and token_hash=$2 and expires_at>now()',[user.id,sessionHash])).rows.length===0)codeInvalid();
   if(row.mode==='password'){const limit=(await c.query("select attempts from account_email_limits704 where key=$1 and window_start>now()-interval '15 minutes'",[digest('password-proof:'+user.id)])).rows[0];if(limit?.attempts>=5)codeInvalid(true);}
   const correct=row.mode==='password'?typeof value.current_password==='string'&&await verify(value.current_password,account.password_hash):typeof value.code==='string'&&/^\d{6}$/.test(value.code)&&await verify(value.code,row.code_hash);
   if(!correct){if(row.mode==='password')await c.query("insert into account_email_limits704(key) values($1) on conflict(key) do update set attempts=case when account_email_limits704.window_start<now()-interval '15 minutes' then 1 else account_email_limits704.attempts+1 end,window_start=case when account_email_limits704.window_start<now()-interval '15 minutes' then now() else account_email_limits704.window_start end",[digest('password-proof:'+user.id)]);await c.query('update account_security_codes704 set attempts=attempts+1 where id=$1',[row.id]);return false;}
-  await c.query('update account_security_codes704 set consumed_at=now() where id=$1',[row.id]);await c.query("update school_mail_queue set status='cancelled',verification_code=null where security_code_id=$1 and status='pending'",[row.id]);return true;
+  if(consume){await c.query('update account_security_codes704 set consumed_at=now() where id=$1',[row.id]);await c.query("update school_mail_queue set status='cancelled',verification_code=null where security_code_id=$1 and status='pending'",[row.id]);}return true;
  }
  async function requestCodeReset(value){
   configured();const challengeId=randomUUID(),result={...generic,mode:'otp',challengeId,expiresAt:new Date(Date.now()+300000).toISOString(),resendAfter:60,maskedAddress:'主要信箱'},accountName=normalize(value?.account),portal=value?.portal;
@@ -118,16 +119,21 @@ export function createAccountEmail(db,{env=process.env,actionUrl='https://easonl
   if(!blocked&&accountName&&accountName.length<=254&&['student','teacher','admin'].includes(portal))schedule(async()=>{try{await transaction(async c=>{const account=(await c.query("select * from accounts704 where lower(email)=$1 and not disabled and case when role='assistant' then 'teacher' else role end=$2 for update",[accountName,portal])).rows[0];if(!account)return;const box=await primary(c,account.id);if(box)await issue(c,account,box,'PASSWORD_RESET',{},null,challengeId);});}catch{console.warn('Account password reset queue unavailable');}});
   return result;
  }
+ async function verifyCodeReset(value){
+  if(typeof value?.challengeId!=='string'||!challengeIdPattern.test(value.challengeId))codeInvalid();
+  if(await limited('reset-confirm-global',1000,900))codeInvalid(true);
+  const result=await transaction(async c=>{const row=(await c.query('select account_id from account_security_codes704 where id=$1',[value.challengeId])).rows[0];if(!row){await verify(typeof value.code==='string'?value.code:'',await dummyCodeHash);codeInvalid();}return consumeSecurityCode(c,{id:row.account_id},'PASSWORD_RESET',{},value,null,false);});if(!result)codeInvalid();return {ok:true};
+ }
  async function confirmCodeReset(value){
   if(typeof value?.password!=='string'||value.password.length<8||value.password.length>256)fail(400,'新密碼須為 8 至 256 個字元');
-  if(typeof value.challengeId!=='string'||!/^[0-9a-f-]{36}$/i.test(value.challengeId))codeInvalid();
+  if(typeof value.challengeId!=='string'||!challengeIdPattern.test(value.challengeId))codeInvalid();
   if(await limited('reset-confirm-global',1000,900))codeInvalid(true);
   const nextHash=await hash(value.password);
   const result=await transaction(async c=>{const row=(await c.query('select account_id from account_security_codes704 where id=$1',[value.challengeId])).rows[0];if(!row){await verify(typeof value.code==='string'?value.code:'',await dummyCodeHash);codeInvalid();}if(!await consumeSecurityCode(c,{id:row.account_id},'PASSWORD_RESET',{},value,null))return false;await c.query('update accounts704 set password_hash=$2,must_change_password=false where id=$1',[row.account_id,nextHash]);await c.query('delete from sessions704 where account_id=$1',[row.account_id]);return true;});if(!result)codeInvalid();return {ok:true};
  }
  return {
   async requestVerification(user,id){configured();if(typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id))fail(400,'信箱格式錯誤');const box=(await db.query('select m.* from school_mailboxes m join accounts704 a on a.id=m.account_id where m.id=$1 and m.account_id=$2 and not a.disabled',[id,user.id])).rows[0];if(!box)fail(404,'找不到信箱');if(await limited('verify:'+user.id,1,60))fail(429,'請稍候一分鐘後再要求驗證');return queue('VERIFY_EMAIL',box);},
-  requestReset:requestCodeReset,requestSecurityCode,consumeSecurityCode,confirmCodeReset,
+  requestReset:requestCodeReset,requestSecurityCode,consumeSecurityCode,verifyCodeReset,confirmCodeReset,
   async securityMutation(user,action,payload,value,sessionHash,operation){const result=await transaction(async c=>{if(!await consumeSecurityCode(c,user,action,payload,value,sessionHash))return {invalid:true};return {value:await operation(c)};});if(result.invalid)codeInvalid();return result.value;},
   async confirmReset(){invalid();},confirmVerification:value=>confirm(value,'VERIFY_EMAIL')
  };

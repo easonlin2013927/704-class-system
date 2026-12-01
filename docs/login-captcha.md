@@ -33,7 +33,7 @@ curl -fsSL https://raw.githubusercontent.com/easonlin2013927/704-class-system/ma
 bash /tmp/704-update-api.sh
 ```
 
-確認顯示 `DEPLOY_OK v0.45.0`，再重新開啟登入頁。Worker 不需更新，亦不需資料庫遷移。
+確認顯示 `DEPLOY_OK v0.45.1`，再重新開啟登入頁。Worker 不需更新，亦不需資料庫遷移。
 
 ## 驗證與故障處理
 

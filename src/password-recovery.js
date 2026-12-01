@@ -21,7 +21,7 @@ export function mountPasswordRecovery(host,portal){
    const data=Object.fromEntries(new FormData(form));button.disabled=true;button.setAttribute('aria-busy','true');status.textContent='正在處理寄送要求…';
    try{
     await closeDialog(dialog);
-    await requestSecurityCode({title:'輸入重設驗證碼',publicRecovery:true,request:()=>cloud.emailAction('password-reset/request',{account:data.account.trim(),portal}),confirm:credentials=>cloud.emailAction('password-reset/code/confirm',credentials),successMessage:'系統密碼已更新，舊登入狀態已登出。請返回對應入口登入。'});
+    await requestSecurityCode({title:'輸入重設驗證碼',publicRecovery:true,request:()=>cloud.emailAction('password-reset/request',{account:data.account.trim(),portal}),verify:credentials=>cloud.emailAction('password-reset/code/verify',credentials),confirm:credentials=>cloud.emailAction('password-reset/code/confirm',credentials),successMessage:'系統密碼已更新，舊登入狀態已登出。請返回對應入口登入。'});
    }catch(error){if(error.code!=='USER_CANCELLED'){status.textContent=error.message;if(!dialog.isConnected)document.body.append(dialog);openDialog(dialog);}}
    finally{button.disabled=false;button.removeAttribute('aria-busy');}
   };

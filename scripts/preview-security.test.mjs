@@ -4,6 +4,7 @@ import {previewApiPath,previewFilePath} from './preview-security.mjs';
 assert.equal(previewApiPath('/preview-api/login'),'/login');
 for(const action of ['verify-confirm','password-reset/request','password-reset/confirm'])assert.equal(previewApiPath('/preview-api/auth/email/'+action),'/auth/email/'+action);
 assert.equal(previewApiPath('/preview-api/auth/email/password-reset/code/confirm'),'/auth/email/password-reset/code/confirm');
+assert.equal(previewApiPath('/preview-api/auth/email/password-reset/code/verify'),'/auth/email/password-reset/code/verify');
 assert.equal(previewApiPath('/preview-api/account/security-code/request'),'/account/security-code/request');
 assert.equal(previewApiPath('/preview-api/account/security-code/bypass'),null);
 assert.equal(previewApiPath('/preview-api/auth/email/password-reset/unknown'),null);

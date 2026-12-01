@@ -130,3 +130,83 @@ run('public reset confirmation bounds random challenge IDs with one global limit
  for(let i=0;i<2;i++)await assert.rejects(f.service.confirmCodeReset({challengeId:randomUUID(),code:'123456',password:'new-password-123'}),{status:429,code:'SECURITY_CODE_LOCKED'});
  const rows=(await f.db.query('select key,attempts from account_email_limits704')).rows;assert.equal(rows.length,1);assert.equal(rows[0].key,digest('reset-confirm-global'));assert.equal(rows[0].attempts,1002);
 });
+run('public reset verification checks code without consuming OTP, changing account or cancelling mail',async f=>{
+ const value=await f.reset(),before=(await f.db.query('select * from accounts704')).rows[0];
+ assert.deepEqual(await f.service.verifyCodeReset(value),{ok:true});
+ assert.deepEqual(await f.service.verifyCodeReset(value),{ok:true});
+ await assert.rejects(f.service.confirmCodeReset({...value,code:'xxxxxx',password:'new-password-123'}),{status:400});
+ assert.deepEqual((await f.db.query('select * from accounts704')).rows[0],before);
+ assert.equal((await f.db.query('select * from sessions704')).rows.length,1);
+ assert.equal((await f.db.query('select consumed_at from account_security_codes704')).rows[0].consumed_at,null);
+ const mail=(await f.db.query('select status,verification_code from school_mail_queue')).rows[0];assert.equal(mail.status,'pending');assert.equal(mail.verification_code,value.code);
+ assert.deepEqual(await f.service.confirmCodeReset({...value,password:'new-password-123'}),{ok:true});
+ await assert.rejects(f.service.verifyCodeReset(value),{status:400,code:'SECURITY_CODE_INVALID'});
+ await assert.rejects(f.service.confirmCodeReset({...value,password:'new-password-123'}),{status:400});
+ assert.ok(await verify('new-password-123',(await f.db.query('select password_hash from accounts704')).rows[0].password_hash));
+ assert.equal((await f.db.query('select * from sessions704')).rows.length,0);
+});
+run('public reset verification persists wrong attempts and locks both steps at five',async f=>{
+ const value=await f.reset();for(let i=0;i<5;i++)await assert.rejects(f.service.verifyCodeReset({...value,code:'xxxxxx'}),{status:400,code:'SECURITY_CODE_INVALID'});
+ assert.equal((await f.db.query('select attempts from account_security_codes704')).rows[0].attempts,5);
+ await assert.rejects(f.service.verifyCodeReset(value),{status:429,code:'SECURITY_CODE_LOCKED'});
+ await assert.rejects(f.service.confirmCodeReset({...value,password:'new-password-123'}),{status:429,code:'SECURITY_CODE_LOCKED'});
+ assert.equal((await f.db.query('select * from sessions704')).rows.length,1);
+});
+run('public reset verification rejects unknown challenge with generic error and shares confirmation limit',async f=>{
+ await assert.rejects(f.service.verifyCodeReset({challengeId:randomUUID(),code:'123456'}),{status:400,code:'SECURITY_CODE_INVALID'});
+ await assert.rejects(f.service.verifyCodeReset({challengeId:'invalid',code:'123456'}),{status:400,code:'SECURITY_CODE_INVALID'});
+ for(const challengeId of ['-'.repeat(36),' '.repeat(36),'a'.repeat(36)]){
+  await assert.rejects(f.service.verifyCodeReset({challengeId,code:'123456'}),{status:400,code:'SECURITY_CODE_INVALID'});
+  await assert.rejects(f.service.confirmCodeReset({challengeId,code:'123456',password:'new-password-123'}),{status:400,code:'SECURITY_CODE_INVALID'});
+  await assert.rejects(f.mutate({challengeId,code:'123456'}),{status:400,code:'SECURITY_CODE_INVALID'});
+ }
+ await f.db.query('update account_email_limits704 set attempts=1000 where key=$1',[digest('reset-confirm-global')]);
+ await assert.rejects(f.service.verifyCodeReset({challengeId:randomUUID(),code:'123456'}),{status:429,code:'SECURITY_CODE_LOCKED'});
+ await assert.rejects(f.service.confirmCodeReset({challengeId:randomUUID(),code:'123456',password:'new-password-123'}),{status:429,code:'SECURITY_CODE_LOCKED'});
+ assert.equal((await f.db.query('select attempts from account_email_limits704 where key=$1',[digest('reset-confirm-global')])).rows[0].attempts,1002);
+});
+run('public reset verification rejects other actions, password mode, session binding and stale state',async f=>{
+ const value=await f.reset();
+ for(const sql of ["action='MAILBOX_CREATE'","mode='password'","mode='unknown'","session_hash='bound-session'","expires_at=now()-interval '1 second'","security_epoch=security_epoch+1"]){
+  await f.db.query('update account_security_codes704 set '+sql+' where id=$1',[value.challengeId]);
+  await assert.rejects(f.service.verifyCodeReset({...value,current_password:'old-password'}),{status:400});
+  await assert.rejects(f.service.confirmCodeReset({...value,current_password:'old-password',password:'new-password-123'}),{status:400});
+  await f.db.query("update account_security_codes704 set action='PASSWORD_RESET',mode='otp',session_hash=null,expires_at=now()+interval '5 minutes',security_epoch=(select security_epoch from accounts704 where id=$2) where id=$1",[value.challengeId,f.id]);
+ }
+ await f.service.verifyCodeReset(value);
+ await f.db.query("update school_mailboxes set address='changed@example.com' where id=$1",[f.box]);
+ await f.db.query('update school_mailboxes set address=$1 where id=$2',[f.address,f.box]);
+ await assert.rejects(f.service.verifyCodeReset(value),{status:400});
+ await assert.rejects(f.service.confirmCodeReset({...value,password:'new-password-123'}),{status:400});
+});
+run('public reset verification is revoked by resend and disabled account after verification',async f=>{
+ const first=await f.reset();await f.service.verifyCodeReset(first);
+ await f.db.query("delete from account_email_limits704");await f.db.query("update account_security_codes704 set created_at=now()-interval '61 seconds'");
+ const second=await f.reset();await assert.rejects(f.service.verifyCodeReset(first),{status:400});
+ await assert.rejects(f.service.confirmCodeReset({...first,password:'new-password-123'}),{status:400});
+ await f.service.verifyCodeReset(second);await f.db.query('update accounts704 set disabled=true');
+ await assert.rejects(f.service.verifyCodeReset(second),{status:400});
+ await assert.rejects(f.service.confirmCodeReset({...second,password:'new-password-123'}),{status:400});
+});
+run('public reset mail retries transient SMTP failure before OTP expiry with notification gate closed',async f=>{
+ const value=await f.reset(),sent=[];let attempts=0;
+ const process=createMailProcessor(f.db,{env:f.env,sendMail:async message=>{if(++attempts===1)throw Error('temporary SMTP failure');sent.push(message);}});
+ await process();
+ const retry=(await f.db.query('select q.status,q.verification_code,q.next_attempt<c.expires_at as retry_active from school_mail_queue q join account_security_codes704 c on c.id=q.security_code_id where c.id=$1',[value.challengeId])).rows[0];
+ assert.equal(retry.status,'pending');assert.equal(retry.verification_code,value.code);assert.equal(retry.retry_active,true);assert.equal(sent.length,0);
+ await f.db.query('update school_mail_queue set next_attempt=now() where security_code_id=$1',[value.challengeId]);await process();
+ assert.equal(sent.length,1);assert.equal(sent[0].to,f.address);assert.equal(sent[0].from.address,'owner@example.com');assert.match(sent[0].text,new RegExp(value.code));
+ const mail=(await f.db.query('select status,verification_code from school_mail_queue where security_code_id=$1',[value.challengeId])).rows[0];assert.equal(mail.status,'sent');assert.equal(mail.verification_code,null);
+});
+run('concurrent public reset confirmations permit one consumption after verification',async f=>{
+ const value=await f.reset();await f.service.verifyCodeReset(value);
+ // PGlite has one connection; lease it exclusively to model separate transactions.
+ const connect=f.db.connect;let previous=Promise.resolve();
+ f.db.connect=async()=>{const pending=previous;let release;previous=new Promise(resolve=>{release=resolve;});await pending;const client=await connect();return {...client,release(){client.release();release();}};};
+ const results=await Promise.allSettled([f.service.confirmCodeReset({...value,password:'first-password-123'}),f.service.confirmCodeReset({...value,password:'second-password-123'})]);
+ assert.equal(results.filter(result=>result.status==='fulfilled').length,1);
+ const rejected=results.find(result=>result.status==='rejected');assert.equal(rejected.reason.status,400);
+ const password=results[0].status==='fulfilled'?'first-password-123':'second-password-123';assert.ok(await verify(password,(await f.db.query('select password_hash from accounts704')).rows[0].password_hash));
+ assert.equal((await f.db.query('select * from sessions704')).rows.length,0);
+ await assert.rejects(f.service.verifyCodeReset(value),{status:400});
+});

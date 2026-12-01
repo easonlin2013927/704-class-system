@@ -13,7 +13,7 @@ async page=>{
   if(path==='/public/banner')body={enabled:false,content:'',marqueeEnabled:false,marquee:''};
   if(path==='/school/mailboxes')body=[{id,address:'fixture@example.test',verified,locked:false}];
   if(path==='/school/mailbox-request')body={ok:true,delivery:'email'};
-  if(path.startsWith('/auth/email/')){requests.push({path,body:route.request().postDataJSON()});body={ok:true,delivery:'email',mode:'otp',challengeId:'recovery-fixture',expiresAt:Date.now()+300000,resendAfter:60};if(fail){status=400;body={message:'連結無效或已過期'};}}
+  if(path.startsWith('/auth/email/')){requests.push({path,body:route.request().postDataJSON()});body={ok:true,delivery:'email',mode:'otp',challengeId:'recovery-fixture',expiresAt:Date.now()+300000,resendAfter:60};if(fail){status=400;body={message:'連結無效或已過期'};}if(path.endsWith('/code/verify')&&requests.at(-1).body.code==='000000'){status=400;body={message:'驗證碼錯誤、過期或已使用，請重新寄送',code:'SECURITY_CODE_INVALID'};}}
   await route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
  });
  for(const portal of ['student','teacher','admin']){
@@ -26,6 +26,12 @@ async page=>{
   await page.locator('[data-otp-submit]:enabled').waitFor();
   check(requests.at(-1).body.portal===portal,portal+' recovery uses correct portal');
   check(await page.locator('[data-otp-description]').textContent().then(text=>text.includes('若帳號')),'Recovery does not disclose account existence');
+  await page.locator('#security-otp').fill('000000');await page.locator('[data-otp-submit]').click();await page.getByText('驗證碼錯誤、過期或已使用，請重新寄送',{exact:true}).waitFor();
+  check(await page.locator('[data-otp-password-page]').isHidden(),portal+' rejects wrong code before showing new password');
+  await page.locator('#security-otp').fill('123456');await page.locator('[data-otp-submit]').click();await page.locator('.otp-dialog [name=password]').waitFor({state:'visible'});
+  check(requests.at(-1).path.endsWith('/code/verify')&&!Object.hasOwn(requests.at(-1).body,'password'),portal+' verifies code without collecting a password');
+  await page.locator('.otp-dialog [name=password]').fill('new-password-123');await page.locator('.otp-dialog [name=confirmation]').fill('new-password-123');await page.locator('[data-otp-submit]').click();await page.locator('[data-otp-success]').waitFor();
+  check(requests.at(-1).path.endsWith('/code/confirm')&&requests.at(-1).body.code==='123456',portal+' confirms code again with final password');
   await page.locator('[data-otp-cancel]').click();await page.locator('.otp-dialog').waitFor({state:'detached'});
  }
  await page.addInitScript(()=>{Object.defineProperty(navigator,'standalone',{get:()=>false,configurable:true});const original=matchMedia.bind(window);window.matchMedia=query=>query.includes('display-mode')?{matches:false,media:query,addEventListener(){},removeEventListener(){}}:original(query);});

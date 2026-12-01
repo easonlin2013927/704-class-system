@@ -95,6 +95,7 @@ const server = createServer(async (req,res) => {
  if(req.method==="GET"&&await serveProfileFile(path,res))return;
  if(path==='/public/auth-config'&&req.method==='GET')return send(200,{...firebaseAuth.config(),recaptcha:recaptcha.config()});
  if(path==='/auth/email/password-reset/request'&&req.method==='POST')return send(202,await accountEmail.requestReset(await body(req)));
+ if(path==='/auth/email/password-reset/code/verify'&&req.method==='POST')return send(200,await accountEmail.verifyCodeReset(await body(req)));
  if(path==='/auth/email/password-reset/code/confirm'&&req.method==='POST')return send(200,await accountEmail.confirmCodeReset(await body(req)));
  if(path==='/auth/email/password-reset/confirm'&&req.method==='POST')return send(200,await accountEmail.confirmReset(await body(req)));
  if(path==='/auth/email/verify-confirm'&&req.method==='POST')return send(200,await accountEmail.confirmVerification(await body(req)));
