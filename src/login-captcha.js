@@ -1,3 +1,5 @@
+import {motionEnter} from './ui-motion.js';
+
 let loading,sequence=0;
 
 function loadRecaptcha(){
@@ -17,13 +19,15 @@ function loadRecaptcha(){
 }
 
 export function mountLoginCaptcha(host,loadConfig){
- let disposed=false,ready=false,enabled=false,token='',widgetId=null,sdk;
- host.innerHTML='<div class="login-captcha-widget" data-captcha-widget></div><p class="helper" role="status" data-captcha-status></p><button type="button" class="secondary-button" data-captcha-retry hidden>重試驗證</button>';
+ let disposed=false,ready=false,enabled=false,token='',widgetId=null,sdk,statusMotion;
+ host.setAttribute('role','group');
+ host.innerHTML='<div class="login-captcha-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-8 3v6c0 4 8 9 8 9s8-5 8-9V6Z"/></svg><span data-captcha-heading>登入驗證</span></div><div class="login-captcha-widget" data-captcha-widget></div><div class="login-captcha-feedback"><svg class="login-captcha-status-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="captcha-state-ring" cx="10" cy="10" r="7"/><circle class="captcha-state-arc" cx="10" cy="10" r="7"/><circle class="captcha-state-dot" cx="10" cy="10" r="1"/><path class="captcha-state-check" d="m6.5 10 2.5 2.5 4.5-5"/><path class="captcha-state-cross" d="m7.5 7.5 5 5m0-5-5 5"/><path class="captcha-state-alert" d="M10 6.5v4M10 14h.01"/></svg><p class="helper" role="status" data-captcha-status></p></div><button type="button" class="secondary-button" data-captcha-retry hidden>重試驗證</button>';
  const widget=host.querySelector('[data-captcha-widget]'),status=host.querySelector('[data-captcha-status]'),retry=host.querySelector('[data-captcha-retry]');
  const connected=()=>!disposed&&host.isConnected;
- const reset=()=>{token='';if(widgetId!==null&&connected()){sdk.reset(widgetId);status.textContent='請重新完成「我不是機器人」驗證。';}};
+ const setStatus=(state,message)=>{host.dataset.captchaState=state;if(status.textContent!==message){status.textContent=message;statusMotion=motionEnter(status);}};
+ const reset=()=>{token='';if(widgetId!==null&&connected()){sdk.reset(widgetId);setStatus('ready','請重新完成「我不是機器人」驗證。');}};
  const start=async()=>{
-  ready=false;retry.hidden=true;status.textContent='正在載入 Google 驗證…';
+  ready=false;retry.hidden=true;setStatus('loading','正在載入 Google 驗證…');
   try{
    const config=await loadConfig();
    if(!connected())return;
@@ -31,16 +35,17 @@ export function mountLoginCaptcha(host,loadConfig){
    host.hidden=!enabled;
    if(!enabled){ready=true;return;}
    if(!config.recaptcha.siteKey)throw new Error('驗證服務尚未設定完成，請聯絡管理員。');
+   host.dataset.captchaSize=widget.clientWidth<304?'compact':'normal';
    sdk=await loadRecaptcha();if(!connected())return;
+   const size=widget.clientWidth<304?'compact':'normal';host.dataset.captchaSize=size;
    widgetId=sdk.render(widget,{
-    sitekey:config.recaptcha.siteKey,theme:getComputedStyle(document.documentElement).colorScheme.includes('dark')?'dark':'light',
-    size:host.clientWidth<304?'compact':'normal',
-    callback:value=>{if(connected()){token=value;status.textContent='驗證完成。';retry.hidden=true;}},
-    'expired-callback':()=>{if(connected()){token='';status.textContent='驗證已過期，請重新勾選。';}},
-    'error-callback':()=>{if(connected()){token='';status.textContent='無法連接 Google 驗證，請重試。';retry.hidden=false;}},
+    sitekey:config.recaptcha.siteKey,theme:'dark',size,
+    callback:value=>{if(connected()){token=value;setStatus('verified','驗證完成，可以登入。');retry.hidden=true;}},
+    'expired-callback':()=>{if(connected()){token='';setStatus('expired','驗證已過期，請重新勾選。');}},
+    'error-callback':()=>{if(connected()){token='';setStatus('error','無法連接 Google 驗證，請重試。');retry.hidden=false;}},
    });
-   ready=true;status.textContent='登入前請先完成「我不是機器人」驗證。';
-  }catch(error){if(connected()){host.hidden=false;status.textContent=error.message||'無法載入驗證服務，請重試。';retry.hidden=false;}}
+   ready=true;setStatus('ready','登入前請先完成「我不是機器人」驗證。');
+  }catch(error){if(connected()){host.hidden=false;setStatus('error',error.message||'無法載入驗證服務，請重試。');retry.hidden=false;}}
  };
  retry.onclick=()=>{if(widgetId===null)start();else{reset();retry.hidden=true;}};
  start();
@@ -52,6 +57,6 @@ export function mountLoginCaptcha(host,loadConfig){
    return token;
   },
   reset,
-  dispose(){reset();disposed=true;retry.onclick=null;},
+  dispose(){reset();disposed=true;statusMotion?.cancel();retry.onclick=null;},
  };
 }

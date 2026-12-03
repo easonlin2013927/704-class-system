@@ -2,6 +2,8 @@
 
 學生、教師／小老師及管理員的登入頁共用 Google reCAPTCHA v2「我不是機器人」核取方塊。啟用後，帳密及 Google／GitHub／Microsoft 登入均須先完成驗證；有效的記住我工作階段直接恢復，不重複要求驗證。
 
+驗證區沿用系統黑底細線、小圓角與留白，保留 Google 官方深色驗證框及品牌。載入、完成、過期與錯誤提示搭配單色圖示及短動畫；裝置啟用減少動畫時停用動態，手機依可用寬度使用官方精簡尺寸。
+
 ## 建立金鑰
 
 1. 使用管理者 Google 帳號開啟 [reCAPTCHA 管理頁](https://www.google.com/recaptcha/admin/create)。
