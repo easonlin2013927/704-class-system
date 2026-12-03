@@ -169,3 +169,11 @@ test('schema guarantees identity uniqueness and cascade revocation; theme migrat
  assert.match(ddl,/firebase_binding_id uuid references account_login_providers704\(id\) on delete cascade/);
  assert.match(ddl,/delete from sessions704 where firebase_user_id is not null and firebase_binding_id is null/);
 });
+
+test('four roles enforce portal matrix for every provider, preserving legacy assistant teacher entry',async()=>{
+ for(const [provider,token] of [['google',jwt()],['github',githubToken()],['microsoft',microsoftToken()]])for(const role of ['student','teacher','assistant','admin'])for(const portal of ['student','teacher','assistant','admin']){
+  const {auth,state}=fixture();state.provider=provider;state.accounts[0].role=role;
+  if(role===portal||(role==='assistant'&&portal==='teacher'))assert.equal((await auth.login({portal,provider,token})).account.role,role);
+  else await assert.rejects(auth.login({portal,provider,token}),{status:403});
+ }
+});

@@ -86,6 +86,7 @@ async(page)=>{
  check(posts[0].items[0].due_on==='2026-11-25'&&posts[0].items[0].submission_mode==='check','Creation defaults remain explicit');
  check(posts[0].recipients[0]===student&&posts[0].subject_id===subject,'Preserve chosen subject and recipients');
  await page.locator('#book-all').click();
+ await page.locator('.school-actions').filter({has:page.locator('[data-edit-hw]')}).first().locator('.video-menu-trigger').click();
  await page.locator('[data-edit-hw]').first().click();
  check(await page.locator('#homework-edit [name="instructions"]').inputValue()==='保留原說明','Keep existing advanced edit data');
  check(await page.locator('#homework-edit [name="resource_url"]').inputValue()==='https://example.com/'&&await page.locator('#homework-edit [name="submission_mode"]').inputValue()==='link'&&await page.locator('#homework-edit [name="due_on"]').inputValue()==='2026-11-30','Preserve resource, submission mode and deadline');
@@ -93,7 +94,7 @@ async(page)=>{
  await view('records');await page.locator('#open-record').click();await review('#record-dialog');await page.locator('#record-dialog [data-close]').click();
  await view('grades');await review('#grade-form');
  await page.locator('#open-accounts').click();await page.locator('#create-person').click();await review('#person-dialog');await page.locator('#close-person').click();
- await page.locator('[data-home]').first().click();await page.locator('#create-toggle').click();await page.locator('#new-activity').click();await review('#activity-dialog');await page.locator('#close-activity').click();
+ await page.locator('[data-home]').first().click();await view('home');await page.locator('#create-toggle').click();await page.locator('#new-activity').click();await review('#activity-dialog');await page.locator('#close-activity').click();
  await page.locator('#open-settings').click();await review('#profile-form');await page.locator('[data-settings-tab="account"]').click();
  await page.locator('[data-mail-add]').first().click();await review('[data-mail-dialog][open]');await page.locator('[data-mail-dialog][open] [data-mail-close]').click();
  await page.locator('[data-provider-dialog]').evaluate(dialog=>{dialog.querySelector('h2').textContent='綁定 Google 帳戶';dialog.querySelector('[data-provider-confirm]').textContent='連接 Google 帳戶';dialog.showModal();});

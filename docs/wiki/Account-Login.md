@@ -6,7 +6,7 @@
 
 ## 第一次設定
 
-1. 從自己的固定入口進入，使用系統帳號及密碼登入。教師與小老師使用教師入口。
+1. 從自己的固定入口進入，使用系統帳號及密碼登入。教師使用教師入口，小老師使用小老師專用入口；舊教師入口仍保留小老師相容登入。
 2. 開啟「設定／帳號管理／登入服務」。
 3. 在 Google、GitHub 或 Microsoft 卡片按「綁定」。
 4. 輸入目前的 **704 系統密碼**，按「連接帳戶」。這裡不是輸入外部供應商的密碼。
@@ -50,5 +50,6 @@ Microsoft 使用 Firebase 的 `microsoft.com` 供應商，需在 Firebase 啟用
 固定入口：
 
 - [學生](https://easonlin2013927.github.io/704-class-system/student/)
-- [教師／小老師](https://easonlin2013927.github.io/704-class-system/teacher/)
+- [教師](https://easonlin2013927.github.io/704-class-system/teacher/)
+- [小老師](https://easonlin2013927.github.io/704-class-system/assistant/)
 - [管理員](https://easonlin2013927.github.io/704-class-system/admin/)

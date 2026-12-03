@@ -1,18 +1,21 @@
-const APP_VERSION = '0.45.2';
+const APP_VERSION = '0.46.0';
 const CACHE_NAME = `704-class-system-${APP_VERSION}`;
 const APP_SHELL = [
   './',
   './index.html',
   './student/',
   './teacher/',
+  './assistant/',
   './admin/',
-  './assets/app-0.45.2.css',
-  './assets/app-0.45.2.js',
+  './assets/app-0.46.0.css',
+  './assets/app-0.46.0.js',
   './src/logo.svg',
   './src/icon-192.png',
   './src/icon-512.png',
   './src/student.webmanifest',
   './src/teacher.webmanifest',
+  './src/assistant.webmanifest',
+  './src/admin.webmanifest',
 ];
 
 self.addEventListener('install', event => {
@@ -44,7 +47,7 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') {
     const url = new URL(request.url);
-    const entryMatch = url.pathname.match(/\/(student|teacher|admin)\/?$/);
+    const entryMatch = url.pathname.match(/\/(student|teacher|assistant|admin)\/?$/);
     const entry = entryMatch ? `./${entryMatch[1]}/` : './index.html';
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);

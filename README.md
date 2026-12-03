@@ -22,13 +22,16 @@
 
 ## 固定入口
 
-| 身分 | 入口 |
-| --- | --- |
-| 學生 | [學生端登入／安裝 PWA](https://easonlin2013927.github.io/704-class-system/student/) |
-| 教師／小老師 | [教師端登入／安裝 PWA](https://easonlin2013927.github.io/704-class-system/teacher/) |
-| 管理員 | [管理員登入](https://easonlin2013927.github.io/704-class-system/admin/) |
+| 身分 | 入口 | PWA 名稱 |
+| --- | --- | --- |
+| 學生 | [學生端登入／安裝 PWA](https://easonlin2013927.github.io/704-class-system/student/) | 704班級系統｜學生 |
+| 教師 | [教師端登入／安裝 PWA](https://easonlin2013927.github.io/704-class-system/teacher/) | 704班級系統｜教師 |
+| 小老師 | [小老師登入／安裝 PWA](https://easonlin2013927.github.io/704-class-system/assistant/) | 704班級系統｜小老師 |
+| 管理員 | [管理員登入](https://easonlin2013927.github.io/704-class-system/admin/) | 704班級系統｜管理員（選用） |
 
-網址不隨版本變更。學生與教師請安裝對應 PWA；iPhone／iPad 使用 Safari「分享 → 加入主畫面」。管理員可直接使用一般瀏覽器。入口不會改變帳號權限。
+網址不隨版本變更。學生、教師與小老師請安裝對應 PWA；iPhone／iPad 使用 Safari「分享 → 加入主畫面」。管理員可直接使用一般瀏覽器。入口不會改變帳號權限。
+
+教師與學生既有的 PWA 安裝識別保留；小老師使用獨立安裝識別，原教師入口仍相容。若舊 PWA 名稱未更新，可從對應入口重新安裝。手機桌面可能依可用空間截短名稱；名稱及安裝識別的說明見 [MDN Manifest 文件](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/short_name)。
 
 ## 公開介紹與政策
 

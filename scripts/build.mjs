@@ -90,11 +90,12 @@ await cp("docs/presentations/704-class-system-role-guide.pptx", "dist/downloads/
 const portals = {
   student: "學生端安裝｜704班級系統",
   teacher: "教師端安裝｜704班級系統",
+  assistant: "小老師端安裝｜704班級系統",
   admin: "管理員登入｜704班級系統",
 };
 for (const [role, title] of Object.entries(portals)) {
   const portalHtml = html
-    .replace("<head>", '<head>\n    <base href="../" />')
+    .replace("<head>", `<head>\n    <base href="../" />\n    <link rel="manifest" href="./src/${role}.webmanifest" />\n    <meta name="apple-mobile-web-app-title" content="${JSON.parse(await readFile(`src/${role}.webmanifest`, 'utf8')).name}" />`)
     .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
   await mkdir(`dist/${role}`, { recursive: true });
   await writeFile(`dist/${role}/index.html`, portalHtml);

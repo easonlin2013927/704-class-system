@@ -1,6 +1,6 @@
 # 登入人機驗證
 
-學生、教師／小老師及管理員的登入頁共用 Google reCAPTCHA v2「我不是機器人」核取方塊。啟用後，帳密及 Google／GitHub／Microsoft 登入均須先完成驗證；有效的記住我工作階段直接恢復，不重複要求驗證。
+學生、教師、小老師及管理員的登入頁共用 Google reCAPTCHA v2「我不是機器人」核取方塊。啟用後，帳密及 Google／GitHub／Microsoft 登入均須先完成驗證；有效的記住我工作階段直接恢復，不重複要求驗證。
 
 驗證區沿用系統黑底細線、小圓角與留白，保留 Google 官方深色驗證框及品牌。載入、完成、過期與錯誤提示搭配單色圖示及短動畫；裝置啟用減少動畫時停用動態，手機依可用寬度使用官方精簡尺寸。
 
@@ -8,7 +8,7 @@
 
 1. 使用管理者 Google 帳號開啟 [reCAPTCHA 管理頁](https://www.google.com/recaptcha/admin/create)。
 2. 名稱填 `704班級系統`，類型選 **reCAPTCHA v2／「我不是機器人」核取方塊**。本系統使用 v2 的 Site key／Secret key，不能改用 v3 或 Enterprise assessment 金鑰。
-3. 網域填 `easonlin2013927.github.io`。不要填 `https://`、`/704-class-system/` 或個別身分路徑；三個登入入口使用同一組金鑰。
+3. 網域填 `easonlin2013927.github.io`。不要填 `https://`、`/704-class-system/` 或個別身分路徑；四個登入入口使用同一組金鑰。
 4. 完成後保留 Site key 與 Secret key。Site key 可公開；Secret key 僅存放在 API 主機，不貼到對話、原始碼或 GitHub。
 
 ## 設定 API 主機
@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/easonlin2013927/704-class-system/ma
 bash /tmp/704-update-api.sh
 ```
 
-確認顯示 `DEPLOY_OK v0.45.1`，再重新開啟登入頁。Worker 不需更新，亦不需資料庫遷移。
+確認顯示 `DEPLOY_OK v0.46.0`，再重新開啟登入頁。Worker 不需更新，亦不需資料庫遷移。
 
 ## 驗證與故障處理
 

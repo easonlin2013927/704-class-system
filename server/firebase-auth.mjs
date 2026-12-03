@@ -1,3 +1,4 @@
+import {portalAcceptsRole} from './login-portals.mjs';
 ﻿import { verify as verifySignature } from 'node:crypto';
 import { firebaseConfig } from './firebase-config.mjs';
 import {verify as verifyPassword} from './password.mjs';
@@ -71,9 +72,9 @@ export function createFirebaseAuth(db,config=firebaseConfig,fetchCertificates=fe
  return {
   config:()=>({firebase:{enabled:Boolean(config.apiKey),bindingRequired:true,providers:Object.keys(providers),config:config.apiKey?config:null}}),
   async login(data){
-   if(!data||!['student','teacher','admin'].includes(data.portal)||(data.remember!==undefined&&typeof data.remember!=='boolean'))fail(400,'登入資料格式錯誤');
+   if(!data||!['student','teacher','assistant','admin'].includes(data.portal)||(data.remember!==undefined&&typeof data.remember!=='boolean'))fail(400,'登入資料格式錯誤');
    const binding=await identityFor(data,data.provider??'google'),account=await accountFor(binding);
-   if(data.portal!==(account.role==='assistant'?'teacher':account.role))fail(403,'帳號不屬於此登入入口');
+   if(!portalAcceptsRole(data.portal,account.role))fail(403,'帳號不屬於此登入入口');
    return {account,...binding,bindingId:account.binding_id};
   },
   async providers(user){

@@ -210,3 +210,17 @@ run('concurrent public reset confirmations permit one consumption after verifica
  assert.equal((await f.db.query('select * from sessions704')).rows.length,0);
  await assert.rejects(f.service.verifyCodeReset(value),{status:400});
 });
+
+run('assistant reset accepts own and legacy teacher entry but never other roles',async f=>{
+ await f.db.query("update accounts704 set role='assistant'");
+ for(const portal of ['assistant','teacher']){
+  await f.db.query('delete from account_email_limits704');
+  await f.db.query("update account_security_codes704 set created_at=now()-interval '61 seconds'");
+  const result=await f.service.requestReset({account:'student',portal});await f.flush();
+  assert.equal((await f.db.query('select count(*)::int as count from school_mail_queue where security_code_id=$1',[result.challengeId])).rows[0].count,1);
+ }
+ await f.db.query("update accounts704 set role='teacher'");
+ await f.db.query('delete from account_email_limits704');
+ const result=await f.service.requestReset({account:'student',portal:'assistant'});await f.flush();
+ assert.equal((await f.db.query('select count(*)::int as count from school_mail_queue where security_code_id=$1',[result.challengeId])).rows[0].count,0);
+});

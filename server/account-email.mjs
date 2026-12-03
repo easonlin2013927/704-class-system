@@ -116,7 +116,7 @@ export function createAccountEmail(db,{env=process.env,actionUrl='https://easonl
  async function requestCodeReset(value){
   configured();const challengeId=randomUUID(),result={...generic,mode:'otp',challengeId,expiresAt:new Date(Date.now()+300000).toISOString(),resendAfter:60,maskedAddress:'主要信箱'},accountName=normalize(value?.account),portal=value?.portal;
   const blocked=await limited('reset-global',1000,900)||await limited('reset-account:'+accountName,5,900)||await limited('reset-code:'+accountName,1,60);
-  if(!blocked&&accountName&&accountName.length<=254&&['student','teacher','admin'].includes(portal))schedule(async()=>{try{await transaction(async c=>{const account=(await c.query("select * from accounts704 where lower(email)=$1 and not disabled and case when role='assistant' then 'teacher' else role end=$2 for update",[accountName,portal])).rows[0];if(!account)return;const box=await primary(c,account.id);if(box)await issue(c,account,box,'PASSWORD_RESET',{},null,challengeId);});}catch{console.warn('Account password reset queue unavailable');}});
+  if(!blocked&&accountName&&accountName.length<=254&&['student','teacher','assistant','admin'].includes(portal))schedule(async()=>{try{await transaction(async c=>{const account=(await c.query("select * from accounts704 where lower(email)=$1 and not disabled and (role=$2 or ($2='teacher' and role='assistant')) for update",[accountName,portal])).rows[0];if(!account)return;const box=await primary(c,account.id);if(box)await issue(c,account,box,'PASSWORD_RESET',{},null,challengeId);});}catch{console.warn('Account password reset queue unavailable');}});
   return result;
  }
  async function verifyCodeReset(value){
