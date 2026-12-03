@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import {createRecaptcha} from './recaptcha.mjs';
+import {portalAcceptsRole} from './login-portals.mjs';
 
 const settings={siteKey:'public-site-key',secretKey:'private-secret-key',hostnames:'easonlin2013927.github.io'};
 function fixture(result={success:true,hostname:settings.hostnames}){
@@ -95,7 +96,7 @@ const handlerSource=serverSource.slice(serverSource.indexOf('const server = crea
 function routeFixture(captcha){
  const events=[],account={id:'account_1',role:'student',password_hash:'hash'};
  const handler=runInNewContext(handlerSource,{
-  createServer:callback=>callback,URL,console,origin:'https://app.example',body:async req=>req.data,
+  createServer:callback=>callback,URL,console,portalAcceptsRole,origin:'https://app.example',body:async req=>req.data,
   recaptcha:{config:()=>captcha.config(),verify:async token=>{events.push('captcha');await captcha.verify(token);}},
   firebaseAuth:{config:()=>({firebase:{enabled:true}}),login:async()=>{events.push('firebase');return {account};}},
   db:{query:async sql=>{events.push(sql.startsWith('select')?'account':'session');return {rows:[account]};}},
