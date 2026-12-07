@@ -19,9 +19,4 @@
 
 ## API 更新
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/easonlin2013927/704-class-system/main/deploy/update-api.sh -o /tmp/704-update-api.sh
-bash /tmp/704-update-api.sh
-```
-
-完成應顯示 `DEPLOY_OK v0.46.0`。
+目前的 API 更新方式與發行驗證要求見 [部署指南](README.md)。固定入口可繼續使用上方連結。

@@ -1,9 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT=/data/704-class-system
+SOURCE="$ROOT/source"
 ENV_FILE="${API_ENV_FILE:-$HOME/.config/704-api/mail-0194.env}"
-IMAGE=announcement704/704-api:0.46.0
-TEST=api704-v0460-test
+TAG="${1:-}"
+APPROVED_SHA="${2:-}"
+if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || ! "$APPROVED_SHA" =~ ^[a-f0-9]{40}$ ]]; then
+  echo 'Usage: update-api.sh <signed-version-tag> <approved-commit-sha>' >&2
+  exit 2
+fi
+test -n "${API_RELEASE_SIGNER_FINGERPRINT:-}"
+[[ "$API_RELEASE_SIGNER_FINGERPRINT" =~ ^[A-F0-9]{40,64}$ ]]
+git -C "$SOURCE" fetch --no-tags origin "refs/tags/$TAG"
+TAG_OBJECT=$(git -C "$SOURCE" rev-parse FETCH_HEAD)
+test "$(git -C "$SOURCE" rev-parse "$TAG_OBJECT^{commit}")" = "$APPROVED_SHA"
+test "$(git -C "$SOURCE" cat-file -p "$TAG_OBJECT" | sed -n '3s/^tag //p')" = "$TAG"
+SIGNATURE=$(git -C "$SOURCE" verify-tag --raw "$TAG_OBJECT" 2>&1)
+printf '%s\n' "$SIGNATURE" | awk -v fingerprint="$API_RELEASE_SIGNER_FINGERPRINT" '
+  $1 == "[GNUPG:]" && $2 == "VALIDSIG" && ($3 == fingerprint || $NF == fingerprint) { signed=1 }
+  END { exit !signed }
+'
+test "$(gh api "repos/easonlin2013927/704-class-system/actions/workflows/release.yml/runs?head_sha=$APPROVED_SHA&status=success" --jq '[.workflow_runs[] | select(.event=="push")] | length')" -gt 0
+git -C "$SOURCE" show "$APPROVED_SHA:deploy/update-api.sh" | cmp -s - "$0"
+
+VERSION="${TAG#v}"
+IMAGE="announcement704/704-api:$VERSION"
+TEST="api704-$TAG-test"
 test -f "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 # Keep the active container's bind mount and database network during an upgrade.
@@ -12,6 +34,15 @@ DB_NETWORK=$(docker inspect --format '{{if eq (len .NetworkSettings.Networks) 1}
 test -n "$UPLOAD_STORAGE_HOST"
 test -d "$UPLOAD_STORAGE_HOST"
 test -n "$DB_NETWORK"
+VALIDATION_ENV_FILE="${API_VALIDATION_ENV_FILE:?Set the environment file for the restored validation database}"
+VALIDATION_NETWORK="${API_VALIDATION_NETWORK:?Set the isolated Docker network for validation}"
+PREDEPLOY_DUMP="${API_PREDEPLOY_DUMP:?Set the path to the verified full PostgreSQL dump}"
+test -f "$VALIDATION_ENV_FILE"
+test ! "$VALIDATION_ENV_FILE" -ef "$ENV_FILE"
+test "$(docker network inspect --format '{{.Id}}' "$VALIDATION_NETWORK")" != "$(docker network inspect --format '{{.Id}}' "$DB_NETWORK")"
+test "$(docker network inspect --format '{{.Internal}}' "$VALIDATION_NETWORK")" = true
+chmod 600 "$VALIDATION_ENV_FILE"
+pg_restore --list "$PREDEPLOY_DUMP" >/dev/null
 if ! grep -q '^FIREBASE_API_KEY=.' "$ENV_FILE"; then
   # Migrate the existing public Web key without printing it or copying other environment values.
   printf '\n' >> "$ENV_FILE"
@@ -22,13 +53,23 @@ if ! grep -q '^FIREBASE_API_KEY=.' "$ENV_FILE"; then
     process.stdout.write("FIREBASE_API_KEY="+key+"\n");
   ' >> "$ENV_FILE"
 fi
-git -C "$ROOT/source" pull --ff-only origin main
-docker build -t "$IMAGE" "$ROOT/source/server"
-docker create --name "$TEST" --network "$DB_NETWORK" --restart no \
-  -p 127.0.0.1:7041:7040 --env-file "$ENV_FILE" \
-  --mount "type=bind,source=$UPLOAD_STORAGE_HOST,destination=/data/chat-files" "$IMAGE"
-trap 'docker rm -f "$TEST" >/dev/null 2>&1 || true' EXIT
+git -C "$SOURCE" archive "$APPROVED_SHA:server" | docker build -t "$IMAGE" -
+docker create --name "$TEST" --network "$VALIDATION_NETWORK" --restart no \
+  --env-file "$VALIDATION_ENV_FILE" --env MAIL_GMAIL_USER= --env MAIL_GMAIL_APP_PASSWORD= \
+  --env CHAT_UPLOAD_DIR=/data/chat-files --mount 'type=volume,destination=/data/chat-files' "$IMAGE"
+trap 'docker rm -fv "$TEST" >/dev/null 2>&1 || true' EXIT
 docker start "$TEST"
+validation_ready() {
+  for attempt in {1..30}; do
+    if docker exec "$TEST" node -e '
+      fetch("http://127.0.0.1:7040/health",{signal:AbortSignal.timeout(3000)})
+        .then(response=>{if(!response.ok)process.exitCode=1})
+        .catch(()=>{process.exitCode=1})
+    '; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
 ready() {
   for attempt in {1..30}; do
     if curl --max-time 3 -fsS "http://127.0.0.1:$1/health" >/dev/null &&
@@ -62,11 +103,11 @@ today_ready() {
     }
   '
 }
-ready 7041
+validation_ready
 today_ready "$TEST"
 docker exec "$TEST" sh -c 'test -w /data/chat-files'
-docker rm -f "$TEST"
-BACKUP="api704-pre-v0460-$(date +%Y%m%d-%H%M%S)"
+docker rm -fv "$TEST"
+BACKUP="api704-pre-$TAG-$(date +%Y%m%d-%H%M%S)"
 docker stop api704
 if ! docker rename api704 "$BACKUP"; then
   docker start api704
@@ -81,7 +122,7 @@ rollback() {
 if docker create --name api704 --network "$DB_NETWORK" --restart unless-stopped \
   -p 127.0.0.1:7040:7040 --env-file "$ENV_FILE" \
   --mount "type=bind,source=$UPLOAD_STORAGE_HOST,destination=/data/chat-files" "$IMAGE" && docker start api704 && ready 7040 && today_ready api704; then
-  echo "DEPLOY_OK v0.46.0; BACKUP=$BACKUP"
+  echo "DEPLOY_OK $TAG; BACKUP=$BACKUP"
 else
   rollback
   exit 1

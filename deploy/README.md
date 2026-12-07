@@ -38,7 +38,13 @@ curl http://127.0.0.1:7040/health
 
 所有上傳位置的單一檔案上限為 400 MB。聊天室附件在建立 72 小時後會自動從資料庫紀錄與 `UPLOAD_STORAGE_HOST` 刪除；公告附件、頭像與桌布不會套用三天期限。備份時請同時備份 PostgreSQL 與 `UPLOAD_STORAGE_HOST`。
 
-更新既有容器時，`update-api.sh` 從目前的 `api704` 讀取上傳掛載與資料庫網路，保留首次啟動時套用的設定。若首次設定使用 `deploy/.env`，可透過 `API_ENV_FILE` 指定同一份檔案的絕對路徑。更新前執行本文件的備份與還原驗證流程。
+更新既有容器時，`update-api.sh` 從目前的 `api704` 讀取上傳掛載與資料庫網路，保留首次啟動時套用的設定。若首次設定使用 `deploy/.env`，可透過 `API_ENV_FILE` 指定同一份檔案的絕對路徑。
+
+正式升版前，維護者先核准確切的提交 SHA，再建立對應的 GPG 簽署版本標籤，並確認該提交在 GitHub 的測試工作流程通過。主機須預先匯入可信的發行簽署公鑰，從獨立可信來源核對指紋，透過 `API_RELEASE_SIGNER_FINGERPRINT` 設定該指紋，並讓 `gh` 可查詢儲存庫的 Actions 結果。
+
+切換前先完成下方的完整備份與還原驗證。以 `API_PREDEPLOY_DUMP` 指向完整傾印檔，將副本還原到連在獨立 Docker internal 網路的驗證資料庫。以 `API_VALIDATION_NETWORK` 和 `API_VALIDATION_ENV_FILE` 指定該網路和資料庫設定。驗證容器只加入這個網路，使用暫存上傳目錄並停用 SMTP。
+
+從已驗證的版本提交取出 `deploy/update-api.sh`，執行 `bash update-api.sh "$approved_tag" "$approved_sha"`。腳本比對標籤、簽署指紋、核准提交、測試結果與腳本內容後，才從該提交建置映像。現有容器回滾可恢復原映像，資料庫結構與資料的復原需要使用備份。
 
 ## 4. 建立帳號
 

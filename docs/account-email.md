@@ -4,14 +4,7 @@
 
 ## 更新 API
 
-在樹莓派執行：
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/easonlin2013927/704-class-system/main/deploy/update-api.sh -o /tmp/704-update-api.sh
-bash /tmp/704-update-api.sh
-```
-
-目前更新腳本的成功輸出須包含 `DEPLOY_OK v0.46.0`，包含既有 OTP 與 Liquid Glass 主題儲存支援。既有寄件帳號與郵件工作程序需維持啟用；腳本沿用原本主機環境設定，不會要求 Firebase 郵件金鑰或修改寄件者。API 更新與真實寄信仍須由使用者完成驗收，不可只依前端發布判定已上線。
+在樹莓派依 [API 部署指南](../deploy/README.md) 使用已核准、已簽署的版本更新。成功輸出包含該版本的 `DEPLOY_OK`。既有寄件帳號與郵件工作程序需維持啟用。更新 GitHub Pages 和 API 後，再確認真實 SMTP 寄信與收取驗證碼。
 
 ## 修改系統密碼或通知信箱
 
