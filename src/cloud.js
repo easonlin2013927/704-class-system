@@ -82,7 +82,28 @@ export const cloud = {
   },
   attachments(post){return request('/school/attachments?post='+encodeURIComponent(post));},
   async uploadAttachment(post,file,onProgress=()=>{}){if(file.size>400*1024*1024)throw new Error('單一公告附件不能超過 400 MB');const entry=await request('/school/attachments',{method:'POST',body:JSON.stringify({announcement_id:post,name:file.name,type:file.type||'application/octet-stream',size:file.size})});try{const chunkSize=4*1024*1024;for(let offset=0;offset<file.size||offset===0;offset+=chunkSize){const part=file.slice(offset,Math.min(file.size,offset+chunkSize)),complete=offset+part.size>=file.size;const response=await fetch(config.url.replace(/\/$/,'')+'/school/attachments/'+entry.id+'?complete='+complete,{method:'PATCH',credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/octet-stream'},body:part});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.message||'公告附件上傳失敗');onProgress(file.size?Math.min(100,Math.floor((offset+part.size)/file.size*100)):100);}}catch(e){await request('/school/attachments/'+entry.id,{method:'DELETE',silent:true}).catch(()=>{});throw e;}},
-  downloadAttachment(id){const anchor=document.createElement('a');anchor.href=config.url.replace(/\/$/,'')+'/school/attachments/'+encodeURIComponent(id);anchor.rel='noopener';document.body.append(anchor);anchor.click();anchor.remove();},
+  async downloadAttachment(id,name='公告附件'){
+    const response=await fetch(config.url.replace(/\/$/,'')+'/school/attachments/'+encodeURIComponent(id),{
+      credentials:'include',headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store',
+    });
+    if(!response.ok){
+      const result=await response.json().catch(()=>({}));
+      throw new Error(result.message||'公告附件下載失敗');
+    }
+    let blob;
+    if(response.headers.get('Content-Type')?.includes('application/json')&&!response.headers.get('Content-Disposition')){
+      const file=await response.json();
+      blob=new Blob([Uint8Array.from(atob(file.data),character=>character.charCodeAt(0))],{type:'application/octet-stream'});
+      name=file.name||name;
+    }else blob=await response.blob();
+    const url=URL.createObjectURL(blob),anchor=document.createElement('a');
+    anchor.href=url;
+    anchor.download=name;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  },
   async uploadChatAttachment(messageId,file,onProgress=()=>{}){
     if(!(file instanceof File))throw new Error('請選擇要傳送的檔案');
     if(file.size>400*1024*1024)throw new Error('單一聊天檔案上限為 400 MB');

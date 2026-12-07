@@ -56,11 +56,11 @@ export async function migrateEnhancements(){await db.query(`
  create index if not exists homework_submissions_student on school_homework_submissions(student_id,submitted_at desc);
  create or replace function school_notify_announcement_workflow() returns trigger language plpgsql as $$
  begin
-  if new.workflow_status='published' and coalesce(new.publish_at,new.date)<=now() and (tg_op='INSERT' or old.workflow_status is distinct from new.workflow_status) then
+  if new.workflow_status='published' and coalesce(new.publish_at,new.date)<=now() and (new.expires_at is null or new.expires_at>now()) and (tg_op='INSERT' or old.workflow_status is distinct from new.workflow_status) then
    insert into school_notifications(account_id,kind,title)
    select a.id,'announcements',new.title from accounts704 a
    where not a.disabled and a.id is distinct from new.author_id
-   and (new.audience='全部人員' or (new.audience='學生' and a.role='student') or (new.audience='教師' and a.role in ('teacher','assistant','admin')));
+   and (new.audience='全部人員' or (new.audience in ('學生','全校學生','七年級','八年級','九年級') and a.role='student') or (new.audience='教師' and a.role in ('teacher','assistant','admin')));
   end if;
   return new;
  end $$;

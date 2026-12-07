@@ -88,6 +88,11 @@ export async function renderChat(ctx){
   finally{sending=false;lastAcknowledged='';submit.disabled=false;}
  });
  drawRooms();
- const timer=setInterval(async()=>{if(!node.isConnected){clearInterval(timer);return;}if(document.hidden||sending||downloading)return;try{rooms=await api('rooms');drawRooms();await loadMessages();}catch(error){notify(error.message,'error');}},5000);
- return ()=>clearInterval(timer);
+ return pollChat(node,async()=>{
+  rooms=await api('rooms');
+  if(!node.isConnected)return;
+  drawRooms();
+  await loadMessages();
+ },{paused:()=>sending||downloading,onError:error=>notify(error.message,'error')});
 }
+import {pollChat} from './chat-polling.js';

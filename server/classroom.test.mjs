@@ -145,5 +145,14 @@ test('Classroom migrations apply idempotently on the actual application schemas'
   }
   await pg.exec(classroomSchema);await pg.exec(classroomSchema);
   assert.equal((await pg.query("select count(*)::int n from information_schema.tables where table_name in ('school_board','school_collections','school_chat_notices')")).rows[0].n,3);
+  const studentId='00000000-0000-4000-8000-000000000001';
+  await pg.query("insert into accounts704(id,email,password_hash,display_name,role) values($1,'student@example.com','unused','Student','student')",[studentId]);
+  await pg.exec('update school_notification_gate set external_enabled=true');
+  for(const audience of ['全校學生','七年級','八年級','九年級']){
+   await pg.query("insert into announcements704(id,title,category,author,audience,content,workflow_status) values(gen_random_uuid(),$1,'一般','Teacher',$1,'Text','draft')",[audience]);
+   assert.equal((await pg.query('select id from school_notifications where title=$1',[audience])).rowCount,0);
+   await pg.query("update announcements704 set workflow_status='published' where title=$1",[audience]);
+   assert.equal((await pg.query("select id from school_mail_queue where account_id=$1 and event_kind='announcements' and title=$2",[studentId,audience])).rowCount,1);
+  }
  }finally{await pg.close();}
 });
