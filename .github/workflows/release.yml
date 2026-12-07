@@ -28,12 +28,20 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
+      - name: Package tested source
+        run: git archive --format=tar --output=704-source.tar HEAD
+      - name: Sign source provenance
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: 704-source.tar
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.47.0 >/dev/null 2>&1; then
-            gh release create v0.47.0 --target "$GITHUB_SHA" --title "v0.47.0 安全性與可靠性修正" --notes-file deploy/RELEASE.md
+          if ! gh release view v0.47.1 >/dev/null 2>&1; then
+            gh release create v0.47.1 --target "$GITHUB_SHA" --title "v0.47.1 已簽署來源封裝與 API 部署修正" --notes-file deploy/RELEASE.md 704-source.tar
           fi

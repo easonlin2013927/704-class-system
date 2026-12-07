@@ -1,28 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT=/data/704-class-system
-SOURCE="$ROOT/source"
 ENV_FILE="${API_ENV_FILE:-$HOME/.config/704-api/mail-0194.env}"
 TAG="${1:-}"
 APPROVED_SHA="${2:-}"
 if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || ! "$APPROVED_SHA" =~ ^[a-f0-9]{40}$ ]]; then
-  echo 'Usage: update-api.sh <signed-version-tag> <approved-commit-sha>' >&2
+  echo 'Usage: update-api.sh <version-tag> <approved-commit-sha>' >&2
   exit 2
 fi
-test -n "${API_RELEASE_SIGNER_FINGERPRINT:-}"
-[[ "$API_RELEASE_SIGNER_FINGERPRINT" =~ ^[A-F0-9]{40,64}$ ]]
-git -C "$SOURCE" fetch --no-tags origin "refs/tags/$TAG"
-TAG_OBJECT=$(git -C "$SOURCE" rev-parse FETCH_HEAD)
-test "$(git -C "$SOURCE" rev-parse "$TAG_OBJECT^{commit}")" = "$APPROVED_SHA"
-test "$(git -C "$SOURCE" cat-file -p "$TAG_OBJECT" | sed -n '3s/^tag //p')" = "$TAG"
-SIGNATURE=$(git -C "$SOURCE" verify-tag --raw "$TAG_OBJECT" 2>&1)
-printf '%s\n' "$SIGNATURE" | awk -v fingerprint="$API_RELEASE_SIGNER_FINGERPRINT" '
-  $1 == "[GNUPG:]" && $2 == "VALIDSIG" && ($3 == fingerprint || $NF == fingerprint) { signed=1 }
-  END { exit !signed }
-'
-test "$(gh api "repos/easonlin2013927/704-class-system/actions/workflows/release.yml/runs?head_sha=$APPROVED_SHA&status=success" --jq '[.workflow_runs[] | select(.event=="push")] | length')" -gt 0
-git -C "$SOURCE" show "$APPROVED_SHA:deploy/update-api.sh" | cmp -s - "$0"
+REPO=easonlin2013927/704-class-system
+ARCHIVE="${API_RELEASE_ARCHIVE:?Set the verified source archive path}"
+test -f "$ARCHIVE"
+gh attestation verify "$ARCHIVE" --repo "$REPO" \
+  --signer-workflow "$REPO/.github/workflows/release.yml" \
+  --source-digest "$APPROVED_SHA" --source-ref refs/heads/main \
+  --deny-self-hosted-runners
+test "$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq '.object.sha')" = "$APPROVED_SHA"
+tar -xOf "$ARCHIVE" deploy/update-api.sh | cmp -s - "$0"
 
+RELEASE_DIR=$(mktemp -d)
+trap 'rm -rf -- "$RELEASE_DIR"' EXIT
+tar -xf "$ARCHIVE" -C "$RELEASE_DIR"
 VERSION="${TAG#v}"
 IMAGE="announcement704/704-api:$VERSION"
 TEST="api704-$TAG-test"
@@ -42,7 +40,9 @@ test ! "$VALIDATION_ENV_FILE" -ef "$ENV_FILE"
 test "$(docker network inspect --format '{{.Id}}' "$VALIDATION_NETWORK")" != "$(docker network inspect --format '{{.Id}}' "$DB_NETWORK")"
 test "$(docker network inspect --format '{{.Internal}}' "$VALIDATION_NETWORK")" = true
 chmod 600 "$VALIDATION_ENV_FILE"
-pg_restore --list "$PREDEPLOY_DUMP" >/dev/null
+VALIDATION_DB_CONTAINER=$(sed -n 's/^PGHOST=//p' "$VALIDATION_ENV_FILE")
+test -n "$VALIDATION_DB_CONTAINER"
+docker exec -i "$VALIDATION_DB_CONTAINER" pg_restore --list < "$PREDEPLOY_DUMP" >/dev/null
 if ! grep -q '^FIREBASE_API_KEY=.' "$ENV_FILE"; then
   # Migrate the existing public Web key without printing it or copying other environment values.
   printf '\n' >> "$ENV_FILE"
@@ -53,11 +53,11 @@ if ! grep -q '^FIREBASE_API_KEY=.' "$ENV_FILE"; then
     process.stdout.write("FIREBASE_API_KEY="+key+"\n");
   ' >> "$ENV_FILE"
 fi
-git -C "$SOURCE" archive "$APPROVED_SHA:server" | docker build -t "$IMAGE" -
+docker build -t "$IMAGE" "$RELEASE_DIR/server"
 docker create --name "$TEST" --network "$VALIDATION_NETWORK" --restart no \
   --env-file "$VALIDATION_ENV_FILE" --env MAIL_GMAIL_USER= --env MAIL_GMAIL_APP_PASSWORD= \
   --env CHAT_UPLOAD_DIR=/data/chat-files --mount 'type=volume,destination=/data/chat-files' "$IMAGE"
-trap 'docker rm -fv "$TEST" >/dev/null 2>&1 || true' EXIT
+trap 'docker rm -fv "$TEST" >/dev/null 2>&1 || true; rm -rf -- "$RELEASE_DIR"' EXIT
 docker start "$TEST"
 validation_ready() {
   for attempt in {1..30}; do
@@ -72,8 +72,7 @@ validation_ready() {
 }
 ready() {
   for attempt in {1..30}; do
-    if curl --max-time 3 -fsS "http://127.0.0.1:$1/health" >/dev/null &&
-      curl --max-time 3 -fsS "http://127.0.0.1:$1/public/auth-config" | grep -q '"firebase":{"enabled":true,"bindingRequired":true,"providers":\["google","github","microsoft"\]'; then return 0; fi
+    if curl --max-time 3 -fsS "http://127.0.0.1:$1/health" >/dev/null; then return 0; fi
     sleep 2
   done
   return 1

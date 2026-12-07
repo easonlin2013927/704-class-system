@@ -4,7 +4,7 @@
 
 ## 更新 API
 
-在樹莓派依 [API 部署指南](../deploy/README.md) 使用已核准、已簽署的版本更新。成功輸出包含該版本的 `DEPLOY_OK`。既有寄件帳號與郵件工作程序需維持啟用。更新 GitHub Pages 和 API 後，再確認真實 SMTP 寄信與收取驗證碼。
+在樹莓派依 [API 部署指南](../deploy/README.md) 使用已核准且通過來源簽章驗證的封裝更新。成功輸出包含該版本的 `DEPLOY_OK`。既有寄件帳號與郵件工作程序需維持啟用。更新 GitHub Pages 和 API 後，再確認真實 SMTP 寄信與收取驗證碼。
 
 ## 修改系統密碼或通知信箱
 

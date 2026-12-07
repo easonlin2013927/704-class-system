@@ -44,12 +44,13 @@ v0.47.0 三種上傳共用每帳號 2 GiB、全站 100 GiB 的預設配額，包
 
 更新既有容器時，`update-api.sh` 從目前的 `api704` 讀取上傳掛載與資料庫網路，保留首次啟動時套用的設定。若首次設定使用 `deploy/.env`，可透過 `API_ENV_FILE` 指定同一份檔案的絕對路徑。
 
-正式升版前，維護者先核准確切的提交 SHA，再建立對應的 GPG 簽署版本標籤，並確認該提交在 GitHub 的測試工作流程通過。主機須預先匯入可信的發行簽署公鑰，從獨立可信來源核對指紋，透過 `API_RELEASE_SIGNER_FINGERPRINT` 設定該指紋，並讓 `gh` 可查詢儲存庫的 Actions 結果。
+正式升版前，維護者核准確切的提交 SHA。GitHub Actions 在測試通過後產生附有 Sigstore 簽署來源證明的 `704-source.tar`，並附加到該版 Release。部署使用 GitHub CLI 的 `gh attestation verify` 核對封裝內容、來源提交、main 分支及指定工作流程。主機需要支援這些驗證選項的新版 GitHub CLI。
 
-切換前先完成下方的完整備份與還原驗證。以 `API_PREDEPLOY_DUMP` 指向完整傾印檔，將副本還原到連在獨立 Docker internal 網路的驗證資料庫。以 `API_VALIDATION_NETWORK` 和 `API_VALIDATION_ENV_FILE` 指定該網路和資料庫設定。驗證容器只加入這個網路，使用暫存上傳目錄並停用 SMTP。
+先下載 Release 的來源封裝，驗證成功後才取出並執行 `deploy/update-api.sh`。設定 `API_RELEASE_ARCHIVE` 為來源封裝的絕對路徑。腳本會重做簽章驗證、核對版本標籤與提交，再檢查執行中的腳本內容是否與封裝相同。
 
-從已驗證的版本提交取出 `deploy/update-api.sh`，執行 `bash update-api.sh "$approved_tag" "$approved_sha"`。腳本比對標籤、簽署指紋、核准提交、測試結果與腳本內容後，才從該提交建置映像。現有容器回滾可恢復原映像，資料庫結構與資料的復原需要使用備份。
+切換前先完成下方的完整備份與還原驗證。以 `API_PREDEPLOY_DUMP` 指向完整傾印檔，將副本還原到連在獨立 Docker internal 網路的驗證資料庫。以 `API_VALIDATION_NETWORK` 和 `API_VALIDATION_ENV_FILE` 指定該網路和資料庫設定，驗證環境的 PGHOST 須為可供 docker exec 使用的資料庫容器名稱。腳本使用該容器的 pg_restore 檢查傾印，主機無須另外安裝 PostgreSQL 用戶端。
 
+執行 `bash update-api.sh "$approved_tag" "$approved_sha"`。驗證容器使用獨立網路、暫存上傳目錄並停用 SMTP。成功後切換正式容器。映像回滾可恢復原容器，資料庫結構與資料復原仍需要備份。
 ## 4. 建立帳號
 
 在管理員入口透過帳號管理建立一般帳號。首次建立管理員時，可在受控主機上執行 `docker exec -i api704 node account.mjs`，從標準輸入提供含 `email`、`password`、`name` 與 `role` 的單筆 JSON。避免將明文密碼寫入檔案、命令列或指令歷史。相同帳號識別值會更新既有帳號並撤銷舊登入。
