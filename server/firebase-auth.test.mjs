@@ -13,9 +13,16 @@ function jwt(overrides={},header={alg:'RS256',kid:'key'}){
  return content+'.'+sign('RSA-SHA256',Buffer.from(content),pair.privateKey).toString('base64url');
 }
 function fixture(){
+ const limits=new Map();
  const state={accounts:[{id:'account_1',role:'student',disabled:false,password_hash:passwordHash}],linked:true,provider:'google',conflict:false,queries:[],fetches:0,time};
  const db={query:async(sql,args)=>{
   state.queries.push({sql,args});
+  if(sql.includes('insert into account_email_limits704'))return {rows:args[0].map(key=>{
+   const previous=limits.get(key);
+   const current={key,attempts:previous&&state.time-previous.start<900000?previous.attempts+1:1,start:previous&&state.time-previous.start<900000?previous.start:state.time};
+   limits.set(key,current);
+   return current;
+  })};
   if(sql.startsWith('select id,password_hash'))return {rows:state.accounts.filter(a=>a.id===args[0])};
   if(sql.startsWith('select a.*'))return {rows:state.linked&&args[0]===state.provider+'-sub'&&args[1]==='firebase-user'&&args[2]===state.provider?state.accounts.map(a=>({...a,binding_id:'binding_1'})):[]};
   if(sql.startsWith('select provider,email,created_at'))return {rows:state.linked?[{provider:state.provider,email:'bound@example.com',created_at:'fixture-date'}]:[]};

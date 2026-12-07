@@ -21,6 +21,7 @@ export async function proxyRequest(request,{fetchUpstream=fetch}={}){
  if(!METHODS.includes(request.method))return error(405,'不支援此方法',headers);
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  const upstreamHeaders=new Headers();
+ if(request.headers.has('CF-Connecting-IP'))upstreamHeaders.set('CF-Connecting-IP',request.headers.get('CF-Connecting-IP'));
  for(const key of ['Authorization','Content-Type'])if(request.headers.has(key))upstreamHeaders.set(key,request.headers.get(key));
  const cookie=request.headers.get('Cookie')||'';const session=cookie.match(/(?:^|;\s*)__Host-704session=([0-9a-f]{64})(?:;|$)/)?.[1];
  if(!upstreamHeaders.has('Authorization')&&session)upstreamHeaders.set('Authorization','Bearer '+session);

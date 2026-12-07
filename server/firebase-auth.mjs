@@ -1,3 +1,4 @@
+import {limitLogin} from './login-limits.mjs';
 import {portalAcceptsRole} from './login-portals.mjs';
 ﻿import { verify as verifySignature } from 'node:crypto';
 import { firebaseConfig } from './firebase-config.mjs';
@@ -10,7 +11,7 @@ function providerName(provider){if(!Object.hasOwn(providers,provider))fail(400,'
 
 export function createFirebaseAuth(db,config=firebaseConfig,fetchCertificates=fetch,now=()=>Date.now()){
  let certificates={},expires=0,pending;
- const changeAttempts=new Map();
+
  async function keys(){
   if(expires>now())return certificates;
   return pending||=(async()=>{
@@ -59,15 +60,15 @@ export function createFirebaseAuth(db,config=firebaseConfig,fetchCertificates=fe
  }
  async function authorizeChange(user,data){
   if(typeof data?.current_password!=='string'||!data.current_password||data.current_password.length>1024)fail(400,'請輸入目前的 704 系統密碼');
-  const attempt=changeAttempts.get(user.id);
-  if(attempt&&attempt.until>now()&&attempt.count>=5)fail(429,'密碼確認次數過多，請十五分鐘後再試');
+  await limitLogin(db,'provider-change:'+user.id,'authenticated:'+user.id,5);
+
   const account=(await db.query('select id,password_hash,disabled from accounts704 where id=$1',[user.id])).rows[0];
   if(!account||account.disabled)fail(401,'帳戶已失效，請重新登入');
   if(!await verifyPassword(data.current_password,account.password_hash)){
-   changeAttempts.set(user.id,{count:attempt?.until>now()?attempt.count+1:1,until:now()+900000});
+
    fail(403,'704 系統密碼不正確');
   }
-  changeAttempts.delete(user.id);
+
  }
  return {
   config:()=>({firebase:{enabled:Boolean(config.apiKey),bindingRequired:true,providers:Object.keys(providers),config:config.apiKey?config:null}}),

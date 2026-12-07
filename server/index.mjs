@@ -1,3 +1,5 @@
+import {uploadLimitsSchema} from './upload-limits.mjs';
+import {limitLogin,loginSource} from './login-limits.mjs';
 import {portalAcceptsRole} from './login-portals.mjs';
 import { createServer } from "node:http";
 import { hostname, platform, arch, cpus, totalmem, freemem, uptime } from "node:os";
@@ -20,7 +22,7 @@ import {createRecaptcha} from './recaptcha.mjs';
 import {createAccountEmail,migrateAccountEmail,sameAccount} from './account-email.mjs';
 const origin = process.env.ALLOWED_ORIGIN;
 if (!origin) throw new Error("ALLOWED_ORIGIN is required");
-const attempts = new Map();
+
 const firebaseAuth=createFirebaseAuth(db);
 const recaptcha=createRecaptcha();
 const accountEmail=createAccountEmail(db);
@@ -49,6 +51,7 @@ function fail(status, message, code) { throw Object.assign(new Error(message),{s
 await migrate();
 await migrateSchool();
 await migrateEnhancements();
+await db.query(uploadLimitsSchema);
 await migrateBroadcast();
 await migrateMail();
 await migrateMailboxes();
@@ -118,14 +121,14 @@ const server = createServer(async (req,res) => {
  await recaptcha.verify(data?.captchaToken);
  const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
  if (!email || typeof data.password !== "string") fail(400,"請輸入有效帳號密碼");
- const record = attempts.get(email);
- if (record && record.until > Date.now() && record.count >= 8) fail(429,"登入次數過多，請十五分鐘後再試");
+ await limitLogin(db,email,loginSource(req));
+
  const account = (await db.query("select * from accounts704 where email=$1",[email])).rows[0];
  if (!account || !await verify(data.password,account.password_hash)) {
- attempts.set(email,{count:record?.until > Date.now() ? record.count + 1 : 1,until:Date.now()+900000});
+
  fail(401,"帳號或密碼錯誤");
  }
- attempts.delete(email);
+
  if(account.disabled) fail(403,"帳戶已停用，請聯絡教師或管理員");
  if (!portalAcceptsRole(data.portal,account.role)) fail(403,"帳號不屬於此登入入口");
  const token = randomBytes(32).toString("hex");
@@ -355,6 +358,7 @@ const server = createServer(async (req,res) => {
  }
  fail(404,"找不到此功能");
  } catch(error) {
+ if(error.code==='P0001'&&['上傳儲存配額已滿，請聯絡管理員','上傳次數過多，請十五分鐘後再試'].includes(error.message))error.status=429;
  if (!error.status) console.error("API/database operation failed");
  if(res.headersSent)res.destroy(error);
  else send(error.status || 503,{message:error.status ? error.message : "服務暫時無法使用，請稍後再試",...(["PASSWORD_CHANGE_REQUIRED","SECURITY_CODE_LOCKED","SECURITY_CODE_INVALID"].includes(error.code)?{code:error.code}:{})});
@@ -363,5 +367,5 @@ const server = createServer(async (req,res) => {
 server.requestTimeout=30000;
 server.headersTimeout=15000;
 server.listen(7040,"0.0.0.0",()=>console.log("704 API ready on port 7040"));
-const cleanup=setInterval(()=>{ for(const [key,value] of attempts) if(value.until<Date.now()) attempts.delete(key); db.query("delete from sessions704 where expires_at<now()").catch(()=>{}); },60000);
+const cleanup=setInterval(()=>{  db.query("delete from sessions704 where expires_at<now()").catch(()=>{}); },60000);
 cleanup.unref();

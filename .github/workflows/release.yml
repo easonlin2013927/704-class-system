@@ -20,10 +20,10 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm --prefix server audit --omit=dev --audit-level=high
       - run: bash -n deploy/update-api.sh
-      - run: node --test src/portal.test.mjs server/recaptcha.test.mjs server/account-email.test.mjs server/classroom-permissions.test.mjs server/classroom.test.mjs server/today.test.mjs server/password.test.mjs server/firebase-auth.test.mjs server/mail-template.test.mjs src/mail-status.test.mjs deploy/worker/proxy.test.mjs && node src/firebase-auth.test.mjs && node src/cloud-auth.test.mjs && node src/login-loading.test.mjs && node src/pwa.test.mjs && node src/interface-icons.test.mjs && node scripts/preview-security.test.mjs
+      - run: node --test server/login-limits.test.mjs server/upload-limits.test.mjs src/portal.test.mjs server/recaptcha.test.mjs server/account-email.test.mjs server/classroom-permissions.test.mjs server/classroom.test.mjs server/today.test.mjs server/password.test.mjs server/firebase-auth.test.mjs server/mail-template.test.mjs src/mail-status.test.mjs deploy/worker/proxy.test.mjs && node src/firebase-auth.test.mjs && node src/cloud-auth.test.mjs && node src/login-loading.test.mjs && node src/pwa.test.mjs && node src/interface-icons.test.mjs && node scripts/preview-security.test.mjs
       - run: node --check server/index.mjs && node --check server/account.mjs && node --check server/school.mjs && node --check server/system-center.mjs && node --check server/enhancements.mjs && node --check server/mail-events.mjs && node --check src/school.js && npm run check && npm run build && node --test scripts/portal-build.test.mjs
   release:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -34,6 +34,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.46.0 >/dev/null 2>&1; then
-            gh release create v0.46.0 --target "$GITHUB_SHA" --title "v0.46.0 小老師獨立入口與 PWA 名稱" --notes-file deploy/RELEASE.md docs/presentations/704-class-system-role-guide.pptx
+          if ! gh release view v0.47.0 >/dev/null 2>&1; then
+            gh release create v0.47.0 --target "$GITHUB_SHA" --title "v0.47.0 安全性與可靠性修正" --notes-file deploy/RELEASE.md
           fi

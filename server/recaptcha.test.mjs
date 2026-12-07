@@ -100,7 +100,7 @@ function routeFixture(captcha){
   recaptcha:{config:()=>captcha.config(),verify:async token=>{events.push('captcha');await captcha.verify(token);}},
   firebaseAuth:{config:()=>({firebase:{enabled:true}}),login:async()=>{events.push('firebase');return {account};}},
   db:{query:async sql=>{events.push(sql.startsWith('select')?'account':'session');return {rows:[account]};}},
-  verify:async()=>{events.push('password');return true;},attempts:new Map(),
+  verify:async()=>{events.push('password');return true;},limitLogin:async()=>{},loginSource:()=> 'fixture',
   randomBytes:()=>({toString:()=> 'session-token'}),digest:value=>value,profile:value=>({id:value.id}),serveProfileFile:async()=>false
  });
  async function request(path,method='POST',data={email:'student@example.com',password:'password',portal:'student',captchaToken:'proof'}){
