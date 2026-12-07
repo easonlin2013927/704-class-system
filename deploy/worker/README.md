@@ -17,7 +17,7 @@
 
 ## 容量與使用量
 
-部署時使用 Workers Free，帳戶每日上限 100,000 次請求（UTC 午夜重設）；超限可能回傳 Cloudflare 1027。請在 Workers 儀表板查看使用量。聊天室背景頁籤暫停輪詢，減少不必要請求。需要增加配額時，由帳戶擁有者評估方案，本系統不會自動升級付費。
+部署時使用 Workers Free，帳戶每日上限 100,000 次請求（UTC 午夜重設），超限可能回傳 Cloudflare 1027。聊天室背景頁籤暫停輪詢，前景每 15 秒更新一次，連續錯誤時逐步延長至 120 秒。請在 Workers 儀表板查看實際上課日的請求量，並由帳戶擁有者設定用量告警及評估配額。
 
 官方文件：[workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) · [Workers 配額](https://developers.cloudflare.com/workers/platform/limits/)。`workers.dev` 適合先測試此替代入口；正式長期使用可另評估自有網域及服務方案。
 

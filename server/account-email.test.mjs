@@ -97,7 +97,12 @@ run('worker respects 400 quota and preserves secret-free SMTP diagnostics',async
  await f.db.query("delete from school_mail_queue where title='previous'");const process=createMailProcessor(f.db,{env:f.env,sendMail:async()=>{throw Error(value.code);}});await process();const row=(await f.db.query('select * from school_mail_queue')).rows[0];assert.equal(row.attempts,1);assert.equal(row.last_error.includes(value.code),false);
 });
 run('destination link verification remains available; reset links cannot authorize passwords',async f=>{
- await f.db.query('update school_mailboxes set verified=false');await f.service.requestVerification(f.user,f.box);const row=(await f.db.query('select * from school_mail_queue where action_link is not null')).rows[0],url=new URL(row.action_link),value={state:url.searchParams.get('state'),oobCode:url.searchParams.get('oobCode')};
+ await f.db.query('update school_mailboxes set verified=false');await f.service.requestVerification(f.user,f.box);
+ const row=(await f.db.query('select * from school_mail_queue where action_link is not null')).rows[0];
+ const url=new URL(row.action_link),fragment=new URLSearchParams(url.hash.slice(1));
+ assert.equal(url.search,'');
+ assert.equal(fragment.get('mode'),'verifyEmail');
+ const value={state:fragment.get('state'),oobCode:fragment.get('oobCode')};
  await f.service.confirmVerification(value);assert.equal((await f.db.query('select verified from school_mailboxes')).rows[0].verified,true);await assert.rejects(f.service.confirmVerification(value),{status:400});
  await assert.rejects(f.service.confirmReset({...value,password:'new-password-123'}),{status:400});await migrateAccountEmail(f.db);
 });

@@ -57,7 +57,8 @@ export function createAccountEmail(db,{env=process.env,actionUrl='https://easonl
  async function queue(kind,box){return transaction(async c=>{
   // Hold the account first, matching the password-change trigger lock order.
   await c.query('select id from accounts704 where id=$1 for update',[box.account_id]);await eligible(c,{...box,mailbox_id:box.id,kind});
-  const state=randomBytes(32).toString('hex'),token=randomBytes(32).toString('hex'),url=new URL(actionUrl);url.searchParams.set('mode',kind==='PASSWORD_RESET'?'resetPassword':'verifyEmail');url.searchParams.set('state',state);url.searchParams.set('oobCode',token);
+  const state=randomBytes(32).toString('hex'),token=randomBytes(32).toString('hex'),url=new URL(actionUrl);
+  url.hash=new URLSearchParams({mode:kind==='PASSWORD_RESET'?'resetPassword':'verifyEmail',state,oobCode:token}).toString();
   await c.query('insert into account_email_challenges704(state_hash,token_hash,kind,account_id,mailbox_id,address) values($1,$2,$3,$4,$5,$6)',[digest(state),digest(token),kind,box.account_id,box.id,box.address]);
   // Only the pending mail keeps the plaintext link; the worker clears it after
   // delivery, expiry or cancellation. The challenge stores hashes exclusively.

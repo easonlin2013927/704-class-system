@@ -3,7 +3,9 @@ import {notify} from './feedback.js';
 import {initUIMotion} from './ui-motion.js';
 
 initUIMotion(document);
-const params=new URLSearchParams(location.search),mode=params.get('mode'),code=params.get('oobCode');
+const fragment=new URLSearchParams(location.hash.slice(1));
+const params=fragment.has('mode')?fragment:new URLSearchParams(location.search);
+const mode=params.get('mode'),code=params.get('oobCode');
 let state=params.get('state');
 try{const continuation=new URL(params.get('continueUrl'));if(continuation.origin===location.origin&&continuation.pathname===location.pathname)state??=continuation.searchParams.get('state');}catch{}
 // Keep one-time credentials in memory, outside the address bar and referrer.
