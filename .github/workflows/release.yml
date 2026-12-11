@@ -42,6 +42,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.47.1 >/dev/null 2>&1; then
-            gh release create v0.47.1 --target "$GITHUB_SHA" --title "v0.47.1 已簽署來源封裝與 API 部署修正" --notes-file deploy/RELEASE.md 704-source.tar
+          if ! gh release view v0.47.2 >/dev/null 2>&1; then
+            gh release create v0.47.2 --target "$GITHUB_SHA" --title "v0.47.2 系統主機錯誤訊息調整" --notes-file deploy/RELEASE.md 704-source.tar
           fi

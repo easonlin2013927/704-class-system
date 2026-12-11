@@ -4,7 +4,7 @@
 
 健康檢查：`https://704-announcement-api.easonlin2013927.workers.dev/health`，正常顯示 `{"status":"ok"}`。
 
-前端維持 GitHub Pages，Worker 將允許的 API 路徑固定轉送至原公告主機 `https://api704.easonlin2013927.dpdns.org`。帳號權限與 PostgreSQL 資料仍由原本 API 管理，不必搬移資料庫。**不要刪除原 Cloudflare Tunnel 的 API 路由**，它仍是 Worker 使用的上游。
+前端維持 GitHub Pages，Worker 將允許的 API 路徑固定轉送至原系統主機 `https://api704.easonlin2013927.dpdns.org`。帳號權限與 PostgreSQL 資料仍由原本 API 管理，不必搬移資料庫。**不要刪除原 Cloudflare Tunnel 的 API 路由**，它仍是 Worker 使用的上游。
 
 ## 程式與部署
 
