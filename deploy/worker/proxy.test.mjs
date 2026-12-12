@@ -3,6 +3,22 @@ import assert from 'node:assert/strict';
 import {proxyRequest} from './proxy.mjs';
 const origin='https://easonlin2013927.github.io',base='https://example.workers.dev';
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=3600','Set-Cookie':'never=forward'}});
+test('maintenance settings preserve authorization, method and body',async()=>{
+ for(const method of ['GET','PUT']){
+  const body=method==='PUT'?JSON.stringify({enabled:true}):undefined;
+  const response=await proxyRequest(new Request(base+'/settings/maintenance',{method,headers:{Origin:origin,Authorization:'Bearer fixture','Content-Type':'application/json'},body}),{
+   fetchUpstream:async(url,options)=>{
+    assert.equal(new URL(url).pathname,'/settings/maintenance');
+    assert.equal(options.method,method);
+    assert.equal(options.headers.get('Authorization'),'Bearer fixture');
+    if(body)assert.equal(new TextDecoder().decode(options.body),body);
+    return json({enabled:true});
+   },
+  });
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('Cache-Control'),'no-store');
+ }
+});
 test('password reset code verification preserves body, error and no-store without creating a session',async()=>{
  const path='/auth/email/password-reset/code/verify',body=JSON.stringify({challengeId:'11111111-1111-4111-8111-111111111111',code:'000000'});
  const response=await proxyRequest(new Request(base+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body}),{fetchUpstream:async(url,options)=>{assert.equal(new URL(url).pathname,path);assert.equal(new TextDecoder().decode(options.body),body);return json({message:'驗證碼錯誤',code:'SECURITY_CODE_INVALID'},400);}});

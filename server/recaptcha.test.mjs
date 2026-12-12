@@ -4,6 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import {createRecaptcha} from './recaptcha.mjs';
 import {portalAcceptsRole} from './login-portals.mjs';
+import {PGlite} from '@electric-sql/pglite';
+import {createMaintenance,maintenanceSchema} from './maintenance.mjs';
 
 const settings={siteKey:'public-site-key',secretKey:'private-secret-key',hostnames:'easonlin2013927.github.io'};
 function fixture(result={success:true,hostname:settings.hostnames}){
@@ -93,14 +95,17 @@ test('Google service, transport, timeout and JSON failures fail closed',async()=
 
 const serverSource=await readFile(new URL('./index.mjs',import.meta.url),'utf8');
 const handlerSource=serverSource.slice(serverSource.indexOf('const server = createServer('),serverSource.indexOf('server.requestTimeout='))+'\nserver;';
-function routeFixture(captcha){
- const events=[],account={id:'account_1',role:'student',password_hash:'hash'};
+function routeFixture(captcha,maintenance={assertAccess:async()=>{}},role='student'){
+ const events=[],account={id:'account_1',role,password_hash:'hash'};
  const handler=runInNewContext(handlerSource,{
   createServer:callback=>callback,URL,console,portalAcceptsRole,origin:'https://app.example',body:async req=>req.data,
+  fail:(status,message,code)=>{throw Object.assign(new Error(message),{status,code});},
   recaptcha:{config:()=>captcha.config(),verify:async token=>{events.push('captcha');await captcha.verify(token);}},
-  firebaseAuth:{config:()=>({firebase:{enabled:true}}),login:async()=>{events.push('firebase');return {account};}},
+  firebaseAuth:{config:()=>({firebase:{enabled:true}}),login:async()=>{events.push('firebase');return {account};},validateLocal:async()=>{}},
+  permissionsFor:async()=>({}),
   db:{query:async sql=>{events.push(sql.startsWith('select')?'account':'session');return {rows:[account]};}},
   verify:async()=>{events.push('password');return true;},limitLogin:async()=>{},loginSource:()=> 'fixture',
+  maintenance,
   randomBytes:()=>({toString:()=> 'session-token'}),digest:value=>value,profile:value=>({id:value.id}),serveProfileFile:async()=>false
  });
  async function request(path,method='POST',data={email:'student@example.com',password:'password',portal:'student',captchaToken:'proof'}){
@@ -127,4 +132,35 @@ test('both login routes require successful proof before creating session',async(
  }
  const {request}=routeFixture(fixture().captcha);
  assert.deepEqual((await request('/public/auth-config','GET')).result,{firebase:{enabled:true},recaptcha:{enabled:true,siteKey:settings.siteKey}});
+});
+
+test('maintenance rejects password, provider and restored sessions while preserving admin access',async()=>{
+ const pg=new PGlite();
+ try{
+  await pg.exec(maintenanceSchema);
+  const maintenance=createMaintenance(pg);
+  await maintenance.settings({role:'admin'},'PUT',{enabled:true});
+  for(const role of ['student','teacher','assistant']){
+   for(const path of ['/login','/auth/firebase','/me']){
+    const {request,events}=routeFixture(fixture().captcha,maintenance,role);
+    const result=await request(path,path==='/me'?'GET':'POST',{email:'fixture',password:'password',portal:role,captchaToken:'proof'});
+    assert.equal(result.status,503);
+    assert.equal(result.result.code,'SYSTEM_MAINTENANCE');
+    assert.ok(!events.includes('session'));
+   }
+   const forged=routeFixture(fixture().captcha,maintenance,role);
+   assert.equal((await forged.request('/login','POST',{email:'fixture',password:'password',portal:'admin',captchaToken:'proof'})).status,403);
+   assert.equal((await forged.request('/auth/firebase','POST',{portal:'admin',captchaToken:'proof'})).status,503);
+   assert.equal((await forged.request('/settings/maintenance','PUT',{enabled:false})).status,403);
+  }
+  for(const path of ['/login','/auth/firebase']){
+   const {request}=routeFixture(fixture().captcha,maintenance,'admin');
+   assert.equal((await request(path,'POST',{email:'fixture',password:'password',portal:'admin',captchaToken:'proof'})).status,200);
+  }
+  const admin=routeFixture(fixture().captcha,maintenance,'admin');
+  assert.equal((await admin.request('/me','GET')).status,200);
+  assert.equal((await admin.request('/public/banner','GET')).result.maintenance.enabled,true);
+  assert.equal((await admin.request('/settings/maintenance','PUT',{enabled:false})).status,200);
+  assert.equal((await routeFixture(fixture().captcha,maintenance).request('/login')).status,200);
+ }finally{await pg.close();}
 });

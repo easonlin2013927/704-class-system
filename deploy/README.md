@@ -81,3 +81,7 @@ v0.47.0 三種上傳共用每帳號 2 GiB、全站 100 GiB 的預設配額，包
 ## Cloudflare Workers 新入口
 
 前端目前透過 Workers 連接 API，原 Tunnel 與資料庫仍需維持運作。部署、配額及回復方式見 [Worker 維護說明](worker/README.md)。
+
+## 檢修模式
+
+v0.48.0 提供管理員檢修開關，需要更新 API、Worker 與 Pages。操作方式見 [檢修模式](../docs/maintenance-mode.md)。

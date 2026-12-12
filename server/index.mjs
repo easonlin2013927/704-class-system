@@ -1,4 +1,5 @@
 import {uploadLimitsSchema} from './upload-limits.mjs';
+import {createMaintenance,maintenanceSchema} from './maintenance.mjs';
 import {limitLogin,loginSource} from './login-limits.mjs';
 import {portalAcceptsRole} from './login-portals.mjs';
 import { createServer } from "node:http";
@@ -27,6 +28,7 @@ const firebaseAuth=createFirebaseAuth(db);
 const recaptcha=createRecaptcha();
 const accountEmail=createAccountEmail(db);
 const classroom=createClassroom(db);
+const maintenance=createMaintenance(db);
 const categories = new Set(["important","academic","activity","general"]);
 const themes=new Set(["dark","light","ocean","forest","rose","amber","midnight","slate","notebook","lavender","brick","teal","mono","liquid-glass"]);
 function profile(account){return {id:account.id,role:account.role,display_name:account.display_name,must_change_password:account.must_change_password,must_add_email:account.must_add_email,must_change_email:account.must_change_email,nickname:account.nickname,theme:account.theme,avatar_url:account.avatar_url,wallpaper_url:account.wallpaper_url};}
@@ -49,6 +51,7 @@ async function body(req) {
 }
 function fail(status, message, code) { throw Object.assign(new Error(message),{status,code}); }
 await migrate();
+await db.query(maintenanceSchema);
 await migrateSchool();
 await migrateEnhancements();
 await db.query(uploadLimitsSchema);
@@ -105,8 +108,10 @@ const server = createServer(async (req,res) => {
  if(path==='/auth/email/verify-confirm'&&req.method==='POST')return send(200,await accountEmail.confirmVerification(await body(req)));
  if(path==='/auth/firebase'&&req.method==='POST'){
  const data=await body(req);
+ await maintenance.assertAccess(data.portal);
  await recaptcha.verify(data?.captchaToken);
  const binding=await firebaseAuth.login(data);
+ await maintenance.assertAccess(binding.account.role);
  const token=randomBytes(32).toString('hex');
  await db.query("insert into sessions704(token_hash,account_id,expires_at,user_agent,firebase_user_id,firebase_email,firebase_binding_id) values($1,$2,case when $3 then 'infinity'::timestamptz else now()+interval '8 hours' end,$4,$5,$6,$7)",[digest(token),binding.account.id,data.remember===true,String(req.headers['user-agent']||'').slice(0,500),binding.userId,binding.email,binding.bindingId]);
  return send(200,{token,remembered:data.remember===true,profile:profile(binding.account)});
@@ -114,10 +119,11 @@ const server = createServer(async (req,res) => {
  if (path === "/public/banner" && req.method === "GET") {
  const banner=(await db.query("select enabled,content from login_banner704 where id=1")).rows[0];
  const marquee=(await db.query("select enabled,content from site_marquee704 where id=1")).rows[0];
- return send(200,{enabled:banner.enabled,content:banner.enabled ? banner.content : "",marqueeEnabled:marquee.enabled,marquee:marquee.enabled ? marquee.content : ""});
+ return send(200,{enabled:banner.enabled,content:banner.enabled ? banner.content : "",marqueeEnabled:marquee.enabled,marquee:marquee.enabled ? marquee.content : "",maintenance:await maintenance.status()});
  }
  if (path === "/login" && req.method === "POST") {
  const data = await body(req);
+ await maintenance.assertAccess(data.portal);
  await recaptcha.verify(data?.captchaToken);
  const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
  if (!email || typeof data.password !== "string") fail(400,"請輸入有效帳號密碼");
@@ -131,6 +137,7 @@ const server = createServer(async (req,res) => {
 
  if(account.disabled) fail(403,"帳戶已停用，請聯絡教師或管理員");
  if (!portalAcceptsRole(data.portal,account.role)) fail(403,"帳號不屬於此登入入口");
+ await maintenance.assertAccess(account.role);
  const token = randomBytes(32).toString("hex");
  if(data.remember!==undefined&&typeof data.remember!=='boolean')fail(400,"登入設定格式錯誤");
  await db.query("insert into sessions704(token_hash,account_id,expires_at,user_agent) values($1,$2,case when $3 then 'infinity'::timestamptz else now()+interval '8 hours' end,$4)",[digest(token),account.id,data.remember===true,String(req.headers['user-agent']||'').slice(0,500)]);
@@ -139,6 +146,7 @@ const server = createServer(async (req,res) => {
  const token = req.headers.authorization?.replace(/^Bearer /,"") || "";
  const user = (await db.query("select a.id,a.role,a.display_name,a.must_change_password,a.must_add_email,a.must_change_email,s.firebase_user_id,s.firebase_email,s.firebase_binding_id from sessions704 s join accounts704 a on a.id=s.account_id where s.token_hash=$1 and s.expires_at>now() and not a.disabled",[digest(token)])).rows[0];
  if (!user) fail(401,"登入已失效，請重新登入");
+ if(path==='/me'&&req.method==='GET')await maintenance.assertAccess(user.role);
  if(path!=='/logout')await firebaseAuth.validateLocal(user);
  user.permissions=await permissionsFor(user);
  await db.query('update sessions704 set last_seen=now(),user_agent=case when user_agent=\'\' then $2 else user_agent end where token_hash=$1',[digest(token),String(req.headers['user-agent']||'').slice(0,500)]);
@@ -217,6 +225,9 @@ const server = createServer(async (req,res) => {
  const value=await body(req);
  if(typeof value.nickname!=="string"||value.nickname.length>80||!themes.has(value.theme)||!validAvatar(value.avatar_url))fail(400,"個人化資料格式錯誤；頭像請使用 PNG、JPEG 或 WebP，且壓縮後不超過 160 KB");
  return send(200,profile((await db.query("update accounts704 set nickname=$1,theme=$2,avatar_url=$3 where id=$4 returning *",[value.nickname.trim(),value.theme,value.avatar_url,user.id])).rows[0]));
+ }
+ if(path==='/settings/maintenance'&&['GET','PUT'].includes(req.method)){
+ return send(200,await maintenance.settings(user,req.method,req.method==='PUT'?await body(req):undefined));
  }
  if (path === "/settings/banner" && ["GET","PUT"].includes(req.method)) {
  if (!(user.role==='teacher'||user.permissions.site_settings)) fail(403,"此帳號沒有網站設定權限");
@@ -361,7 +372,7 @@ const server = createServer(async (req,res) => {
  if(error.code==='P0001'&&['上傳儲存配額已滿，請聯絡管理員','上傳次數過多，請十五分鐘後再試'].includes(error.message))error.status=429;
  if (!error.status) console.error("API/database operation failed");
  if(res.headersSent)res.destroy(error);
- else send(error.status || 503,{message:error.status ? error.message : "服務暫時無法使用，請稍後再試",...(["PASSWORD_CHANGE_REQUIRED","SECURITY_CODE_LOCKED","SECURITY_CODE_INVALID"].includes(error.code)?{code:error.code}:{})});
+ else send(error.status || 503,{message:error.status ? error.message : "服務暫時無法使用，請稍後再試",...(["PASSWORD_CHANGE_REQUIRED","SECURITY_CODE_LOCKED","SECURITY_CODE_INVALID","SYSTEM_MAINTENANCE"].includes(error.code)?{code:error.code}:{})});
  }
 });
 server.requestTimeout=30000;

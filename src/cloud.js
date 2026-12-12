@@ -58,6 +58,8 @@ export const cloud = {
     }catch(error){await accessReady;throw error;}
   },
   authConfig(){return request('/public/auth-config');},
+  maintenanceSettings(){return request('/settings/maintenance');},
+  saveMaintenance(enabled){return request('/settings/maintenance',{method:'PUT',body:JSON.stringify({enabled})});},
   providers(){return request('/account/providers');},
   bindProvider(provider,value){return request('/account/providers/'+encodeURIComponent(provider),{method:'POST',body:JSON.stringify(value)});},
   unlinkProvider(provider,value){return request('/account/providers/'+encodeURIComponent(provider),{method:'DELETE',body:JSON.stringify(value)});},

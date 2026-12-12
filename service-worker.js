@@ -1,4 +1,4 @@
-const APP_VERSION = '0.47.2';
+const APP_VERSION = '0.48.0';
 const CACHE_NAME = `704-class-system-${APP_VERSION}`;
 const APP_SHELL = [
   './',
@@ -7,8 +7,8 @@ const APP_SHELL = [
   './teacher/',
   './assistant/',
   './admin/',
-  './assets/app-0.47.2.css',
-  './assets/app-0.47.2.js',
+  './assets/app-0.48.0.css',
+  './assets/app-0.48.0.js',
   './src/logo.svg',
   './src/icon-192.png',
   './src/icon-512.png',

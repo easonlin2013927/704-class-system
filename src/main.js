@@ -1,4 +1,5 @@
 import {openDialog,closeDialog} from './dialog-motion.js';
+import {applyLoginMaintenance,mountMaintenanceSettings} from './maintenance.js';
 import {mountPasswordRecovery} from './password-recovery.js';
 import {initUIMotion,motionRemove} from './ui-motion.js';
 import {requestSecurityCode} from './otp.js';
@@ -132,7 +133,8 @@ async function restoreSession(){
   await finishLogin(profile,current);
  }catch(error){
   if(!current())return;
-  state.sessionRestore=error.status===401?'ready':'error';
+  if(error.code==='SYSTEM_MAINTENANCE')state.banner.maintenance={enabled:true};
+  state.sessionRestore=error.status===401||error.code==='SYSTEM_MAINTENANCE'?'ready':'error';
   state.sessionRestoreError=controller.signal.aborted?'確認登入逾時，請重新確認或選擇帳號密碼登入。':error.message;
   render();
  }finally{
@@ -312,7 +314,9 @@ function renderLogin() {
           <div class="portal-pill"><span></span>${portal.eyebrow}</div>
           <h1>${portal.title}</h1>
           <p class="muted">${portal.description}</p>
+          <p id="login-maintenance" role="alert" hidden></p>
           ${activeRole==='teacher'?'<p class="helper"><a href="./assistant/">小老師請使用專用入口</a></p>':''}
+          <fieldset id="login-access" style="border:0;padding:0;margin:0;min-width:0" aria-label="登入">
           <div id="login-captcha" class="login-captcha" tabindex="-1" aria-label="登入人機驗證" hidden></div>
           <div class="login-provider-buttons" role="group" aria-label="其他登入方式">
           <button type="button" id="google-login" class="secondary-button" hidden>使用 Google 登入</button>
@@ -326,6 +330,7 @@ function renderLogin() {
             <label class="check-option"><input type="checkbox" name="remember">記住我</label>
             <button class="primary-button wide" type="submit">登入系統 ${icon("arrow", 18)}</button>
           </form>
+          </fieldset>
           <p class="helper">${activeRole === "admin" ? "使用維護人員專用帳號登入。" : "使用教師或管理員提供的帳號登入。公告儲存於雲端。"}</p>
           ${activeRole!=='admin'?'<p class="helper">請安裝此應用程式：iPad／iPhone 在 Safari 按分享，再選「加入主畫面」；其他裝置可使用瀏覽器的安裝選項。</p>':''}
         </div>
@@ -343,8 +348,10 @@ function renderLogin() {
     return config;
   };
   captcha=loginCaptcha=mountLoginCaptcha(document.querySelector('#login-captcha'),loadConfig);
+  applyLoginMaintenance(app,activeRole,state.banner.maintenance?.enabled);
   document.querySelector("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    if(activeRole!=='admin'&&state.banner.maintenance?.enabled)return;
     const data = new FormData(event.currentTarget);
     const button = event.currentTarget.querySelector('[type="submit"]');
     button.disabled = true;
@@ -830,6 +837,7 @@ function marqueeMarkup(login=false){
 async function refreshBanner() {
   try {
     state.banner = await cloud.publicBanner();
+    if(!state.session)applyLoginMaintenance(app,activeRole,state.banner.maintenance?.enabled);
     state.marquee = { enabled: state.banner.marqueeEnabled, content: state.banner.marquee || "" };
     if (!state.session) {
       const slogan = document.querySelector(".login-slogan");
@@ -925,8 +933,9 @@ function renderSiteSettings() {
   app.innerHTML = `${headerTemplate()}<main id="main-content" class="editor-shell settings-shell" tabindex="-1">${settingsTabs()}
     <button class="back-button" id="close-settings">${icon("back",18)} 返回</button>
     <div class="editor-heading"><span class="eyebrow dark">PORTAL SETTINGS</span><h1>設定</h1>
-    <p>教師與維護人員共用設定，會套用至三個登入入口。</p></div>
+    <p>管理登入頁與網站顯示設定。</p></div>
     ${state.session.permissions?.site_settings?'<section class="editor-card system-status"><h2>系統狀態</h2><p id="status-message" role="status">載入中…</p><div class="table-scroll"><table class="status-table"><caption>服務執行環境資訊</caption><thead><tr><th scope="col">項目</th><th scope="col">目前狀態</th></tr></thead><tbody id="status-rows"></tbody></table></div><button id="refresh-status-table" class="secondary-button">重新整理</button></section>':""}
+    ${state.session.role==='admin'?'<section class="editor-card" id="maintenance-settings"><h2>檢修模式</h2><label class="switch-row"><input type="checkbox"><span class="switch"></span><span><strong>啟用系統檢修模式</strong><small>啟用後，學生、教師與小老師無法登入或恢復登入。管理員仍可登入並關閉檢修模式。</small></span></label><button type="button" class="secondary-button">儲存檢修設定</button><p role="status">載入中…</p></section>':''}
     <section class="editor-card"><p id="settings-message" role="status">載入設定中…</p>
     <div id="settings-fields" hidden>
       <label class="switch-row"><input id="banner-enabled" type="checkbox"><span class="switch"></span><span><strong>啟用標語編輯器與登入標語</strong><small>停用會隱藏標語，已儲存的內容仍會保留。</small></span></label>
@@ -937,6 +946,8 @@ function renderSiteSettings() {
       ${state.session.permissions?.site_settings ? `<hr><h2>網站頂端跑馬公告</h2><label class="switch-row"><input id="marquee-enabled" type="checkbox"><span class="switch"></span><span><strong>顯示全站跑馬公告</strong><small>公告會顯示在登入頁與已登入頁面的最上方。</small></span></label><label class="editor-label" for="marquee-content">跑馬公告文字</label><textarea id="marquee-content" maxlength="1000" rows="3" placeholder="輸入要公告給全站的短訊息"></textarea><div class="editor-footer"><span>最多 1000 字；停用後內容仍會保留。</span><button id="save-marquee" class="secondary-button">儲存跑馬公告</button></div>` : ""}
     </div></section></main>`;
   bindHeader();bindSettingsTabs();
+  const maintenanceHost=document.querySelector('#maintenance-settings');
+  if(maintenanceHost)mountMaintenanceSettings(maintenanceHost,cloud);
   if(state.session.permissions?.site_settings)mountNotificationGate();if(state.session.permissions?.broadcast)mountBroadcast();
   document.querySelector("#close-settings").addEventListener("click",goHome);
   bindStatusTable();
@@ -1000,6 +1011,7 @@ function mountBroadcast(){
 render();
 registerPwaInBackground();
 refreshBanner();
+setInterval(()=>{if(!state.session&&!document.hidden)refreshBanner();},30000);
 if(activeRole==='admin'||isPwaWindow()){pwaSessionStarted=true;restoreSession();}
 else state.sessionRestore='ready';
 setTimeout(()=>{pwaContextReady=true;if(document.querySelector('[data-pwa-check]')){if(isPwaWindow())syncPwaContext();else render();}},250);
