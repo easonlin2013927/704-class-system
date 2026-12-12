@@ -1,5 +1,9 @@
-const APP_VERSION = '0.48.3';
+const APP_VERSION = '0.49.0';
 const CACHE_NAME = `704-class-system-${APP_VERSION}`;
+/* SYSTEM_FALLBACK_START */
+const SYSTEM_FALLBACK_HTML='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>系統暫時無法使用</title><h1>目前無法開啟系統</h1><p>錯誤代碼 SYS-WEB-003</p><button onclick="location.reload()">重新載入</button></html>';
+/* SYSTEM_FALLBACK_END */
+function systemFallback(){return new Response(SYSTEM_FALLBACK_HTML,{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});}
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,8 +11,8 @@ const APP_SHELL = [
   './teacher/',
   './assistant/',
   './admin/',
-  './assets/app-0.48.3.css',
-  './assets/app-0.48.3.js',
+  './assets/app-0.49.0.css',
+  './assets/app-0.49.0.js',
   './src/logo.svg',
   './src/icon-192.png',
   './src/icon-512.png',
@@ -41,7 +45,7 @@ self.addEventListener('fetch', event => {
   const actionUrl=new URL(request.url);
   // One-time email action pages must never fall back to the cached login shell.
   if(actionUrl.origin===self.location.origin&&/\/auth-action(?:\/|$)/.test(actionUrl.pathname)){
-    event.respondWith(fetch(request,{cache:'no-store'}).catch(()=>new Response('請連上網際網路後，重新開啟郵件中的驗證或重設密碼連結。',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}})));
+    event.respondWith(fetch(request,{cache:'no-store'}).then(response=>response.ok?response:systemFallback()).catch(systemFallback));
     return;
   }
 
@@ -52,6 +56,7 @@ self.addEventListener('fetch', event => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
     const network = fetch(request, { cache: 'no-store', signal: controller.signal }).then(async response => {
+      if(!response.ok)throw new Error('Shell unavailable');
       if (response.ok) {
         const cache = await caches.open(CACHE_NAME);
         await cache.put(entry, response.clone());
@@ -65,7 +70,7 @@ self.addEventListener('fetch', event => {
       try {
         return await network;
       } catch {
-        return await caches.match('./index.html', { ignoreSearch: true });
+        return await caches.match('./index.html', { ignoreSearch: true })||systemFallback();
       }
     })());
     return;

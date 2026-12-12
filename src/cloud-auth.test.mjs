@@ -38,7 +38,8 @@ assert.deepEqual(await cloud.school('permissions'),{ok:true},'Provider managemen
 const controller=new AbortController();
 globalThis.fetch=async(url,options)=>{
  assert.ok(url.endsWith('/me'));
- assert.equal(options.signal,controller.signal,'Session lookup must support cancellation');
+ assert.ok(options.signal instanceof AbortSignal,'Session lookup must carry a cancellable request signal');
+ assert.equal(options.signal.aborted,false);
  return new Response(JSON.stringify({message:'Session expired'}),{status:401});
 };
 await assert.rejects(cloud.me(controller.signal),error=>error.status===401&&error.message==='Session expired');

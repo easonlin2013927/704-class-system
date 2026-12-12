@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 import { resolve } from "node:path";
+import {errorDocument} from '../src/system-errors.js';
 
 const packageData = JSON.parse(await readFile("package.json", "utf8"));
 const version = packageData.version;
@@ -41,6 +42,7 @@ await build({
   minify: true,
   target: ["es2022"],
   legalComments: "none",
+  define: {__APP_VERSION__:JSON.stringify(version)},
   outfile: resolve(`dist/assets/${assetBase}.js`),
 });
 
@@ -67,6 +69,8 @@ await writeFile(
 );
 
 let html = await readFile("index.html", "utf8");
+const bootGuard=await build({entryPoints:[resolve('src/boot-guard.js')],bundle:true,format:'iife',minify:true,target:['es2022'],write:false,define:{__APP_VERSION__:JSON.stringify(version)}});
+html=html.replace('<!-- SYSTEM_BOOT_GUARD -->',`<script>${bootGuard.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')}</script>`);
 html = html
   .replace(/^\s*<link rel="modulepreload"[^>]+>\s*$/gm, "")
   .replace(/^\s*<link rel="stylesheet"[^>]+>\s*$/gm, "")
@@ -80,7 +84,9 @@ html = html
   );
 
 await writeFile("dist/index.html", html);
-await cp("service-worker.js", "dist/service-worker.js");
+await writeFile('dist/404.html',errorDocument('SYS-REQ-001',{version}));
+const serviceWorker=(await readFile('service-worker.js','utf8')).replace(/\/\* SYSTEM_FALLBACK_START \*\/[\s\S]*?\/\* SYSTEM_FALLBACK_END \*\//,`const SYSTEM_FALLBACK_HTML=${JSON.stringify(errorDocument('SYS-WEB-003',{version}))};`);
+await writeFile('dist/service-worker.js',serviceWorker);
 await cp("src", "dist/src", { recursive: true });
 for(const page of ['about','privacy','terms'])await cp(page,`dist/${page}`,{recursive:true});
 await mkdir('dist/auth-action',{recursive:true});

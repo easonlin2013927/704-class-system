@@ -1,3 +1,4 @@
+import {errorCard,errorSvg,systemErrors} from './system-errors.js';
 const CHECK_INTERVAL_MS = 30000;
 const CHECK_TIMEOUT_MS = 4000;
 const INITIAL_CHECK_DELAY_MS = 1800;
@@ -6,37 +7,39 @@ let checkSequence = 0;
 let checking = false;
 let hasConfirmedOnline = false;
 
-function createOfflineScreen() {
-  const screen = document.createElement('section');
+function createOfflineScreen(version) {
+  const screen = document.createElement('dialog');
   screen.id = 'offline-screen';
-  screen.className = 'offline-screen';
+  screen.className = 'offline-screen system-error-screen';
   screen.hidden = true;
   screen.setAttribute('role', 'alert');
   screen.setAttribute('aria-live', 'assertive');
-  screen.innerHTML = `
-    <div class="offline-card">
-      <svg class="offline-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18M2 9a16 16 0 0 1 3-2M9 5.3A16 16 0 0 1 22 9M5 13a11 11 0 0 1 3-2M13 10a11 11 0 0 1 6 3M8.5 16.5a5 5 0 0 1 7 0M12 20h.01"/></svg>
-      <p class="offline-eyebrow">CONNECTION LOST</p>
-      <h1>目前沒有網際網路</h1>
-      <p>無法連接班級系統。請檢查 Wi-Fi、行動網路或網路線，重新連線後系統會自動回到原本的畫面。</p>
-      <div class="offline-status"><span aria-hidden="true"></span><strong id="offline-status-text">正在等待網路恢復…</strong></div>
-      <button id="offline-retry" type="button">重新檢查連線</button>
-    </div>`;
+  screen.setAttribute('aria-labelledby','offline-title');
+  screen.addEventListener('cancel',event=>event.preventDefault());
+  screen.innerHTML = errorCard('SYS-NET-001',{version}).replaceAll('system-error-retry-status','offline-status-text').replaceAll('system-error-retry','offline-retry').replaceAll('system-error-title','offline-title');
   document.body.append(screen);
   return screen;
 }
 
-function applyConnectivityState(online, screen) {
+function applyConnectivityState(online, screen,code='SYS-NET-001') {
   const app = document.querySelector('#app');
   const wasOffline = document.body.classList.contains('is-offline');
   document.body.classList.toggle('is-offline', !online);
   document.documentElement.dataset.connectivity = online ? 'online' : 'offline';
   screen.hidden = online;
+  if(online)screen.close?.();else if(!screen.open)screen.showModal?.();
   if (app) {
-    app.inert = !online;
-    app.setAttribute('aria-hidden', String(!online));
+    app.inert = !online || document.body.classList.contains('is-system-error');
+    app.setAttribute('aria-hidden', String(app.inert));
   }
-  if (!online && !wasOffline) document.activeElement?.blur?.();
+  if(!online){
+    const item=systemErrors[code];
+    screen.querySelector('#offline-title').textContent=item.title;
+    screen.querySelector('.maintenance-description').textContent=item.message;
+    screen.querySelector('.maintenance-icon').innerHTML=errorSvg(item.icon);
+    screen.querySelector('.system-error-details strong').textContent=code;
+    if(!wasOffline){screen.querySelector('time').textContent=new Date().toISOString();screen.querySelector('#offline-retry').focus();}
+  }
 }
 
 async function probeConnection(screen) {
@@ -73,7 +76,7 @@ async function probeConnection(screen) {
     }
   } catch {
     if (currentCheck === checkSequence) {
-      applyConnectivityState(false, screen);
+      applyConnectivityState(false, screen,navigator.onLine?'SYS-NET-004':'SYS-NET-001');
       status.textContent = '仍然無法連線，系統會自動繼續嘗試。';
     }
   } finally {
@@ -83,8 +86,8 @@ async function probeConnection(screen) {
   }
 }
 
-export function initConnectivityGuard() {
-  const screen = createOfflineScreen();
+export function initConnectivityGuard(version='') {
+  const screen = createOfflineScreen(version);
   const verify = () => probeConnection(screen);
 
   screen.querySelector('#offline-retry').addEventListener('click', verify);

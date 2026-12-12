@@ -11,7 +11,7 @@
 - `proxy.mjs`：實際部署程式，固定上游、限定來源及 API 路徑，請求與回應不快取；不輸出帳密或登入憑證。
 - `proxy.test.mjs`：來源限制、轉送、錯誤及容量的本地測試，可執行 `node --test deploy/worker/proxy.test.mjs`。
 - `wrangler.jsonc`：CLI 部署設定；可在此資料夾使用已登入 Cloudflare 的 Wrangler 執行 `npx wrangler deploy`。
-- 也可在 Cloudflare → Workers 和 Pages → 704-announcement-api → 編輯代碼，以 `proxy.mjs` 完整內容取代 Worker 程式並部署。
+- 自 v0.49.0 起，使用 Wrangler 從完整儲存庫部署，讓共用錯誤模組一起打包。
 
 目前已停用 Workers Logs 保留；沒有建立或提交 Cloudflare API 金鑰。前端的 API URL 設定在 `src/config.js`；修改後應更新模組版本並重新部署 GitHub Pages。
 
@@ -30,3 +30,9 @@
 ## 回復原 API
 
 必要時可將 `src/config.js` 改回 `https://api704.easonlin2013927.dpdns.org`，更新模組版本並重新部署前端。資料庫不需變更。這只適用於能正常存取原網域的網路，不會解除學校對原網域的攔截。
+
+## v0.49.0 故障畫面與代碼
+
+Worker 使用專案內 `src/system-errors.js` 共用代碼與獨立 HTML 模板，因此部署時須從完整儲存庫執行 Wrangler，不能再只複製 `proxy.mjs` 單檔到線上編輯器。API 呼叫取得 JSON，瀏覽器要求 HTML 時取得不依賴外部資產的錯誤卡片。正常附件保持串流，不將 HTML 錯誤頁當作附件回傳。
+
+完整代碼、排查方式與平台限制見 [GitHub Wiki](https://github.com/easonlin2013927/704-class-system/wiki/System-Error-Codes)。

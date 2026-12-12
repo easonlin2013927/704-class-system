@@ -1,9 +1,11 @@
 import { config } from "./config.js?v=0.27.1";
 import {confirmAction} from './feedback.js';
+import {systemFetch as fetch,fetchApiResponse,readApiJson,readSystemBlob,systemReader} from './api-response.js';
+import {systemError,reportSystemError} from './system-errors.js';
 let token = null;
 const pendingDeletes=new Set();
 async function request(path, options = {}) {
-  if (!config.url) throw new Error("系統尚未設定雲端服務，請聯絡管理員。");
+  if (!config.url) throw reportSystemError(systemError('SYS-NET-002'));
   const bulk=/^\/school\/(?:grades|homework|records)-bulk$/.test(path)&&options.method==='PATCH'?JSON.parse(options.body||'{}'):null;
   const deletion=!options.silent&&((options.method==='DELETE'&&!/^\/(?:account\/providers\/|school\/(?:push-subscription|security-sessions|chat-blocks)(?:\/|$))/.test(path))||bulk?.action==='delete');
   const deleteKey=deletion?path+'\n'+(options.body||''):null;
@@ -20,17 +22,13 @@ async function request(path, options = {}) {
   const mutation=!!options.method && options.method!=='GET' && !options.silent;
   if(mutation)window.dispatchEvent(new Event('operation-start'));
   try {
-  let response;
-  try {
-    response = await fetch(config.url.replace(/\/$/, "") + path, {
+  const {response,data} = await fetchApiResponse(config.url.replace(/\/$/, "") + path, {
       ...options,
       credentials: "include",
       headers: { ...(token ? { Authorization: "Bearer " + token } : {}),
         "Content-Type": "application/json", ...options.headers },
       cache: "no-store",
     });
-  } catch { throw new Error("無法連接公告服務，請確認網路或聯絡管理員。"); }
-  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     if(response.status===401&&!path.startsWith('/auth/email/')&&!['/login','/auth/firebase','/public/auth-config'].includes(path)){token=null;window.dispatchEvent(new Event("session-expired"));}
     if(data.code==="PASSWORD_CHANGE_REQUIRED")window.dispatchEvent(new Event("password-required"));
@@ -75,29 +73,29 @@ export const cloud = {
     window.dispatchEvent(new Event('operation-start'));
     try{
       const response=await fetch(config.url.replace(/\/$/,'')+'/school/backups/'+encodeURIComponent(id)+'/download',{credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{})},cache:'no-store'});
-      if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.message||'備份下載失敗');}
-      const blob=await response.blob(),disposition=response.headers.get('Content-Disposition')||'',match=disposition.match(/filename="([^"]+)"/),url=URL.createObjectURL(blob),anchor=document.createElement('a');
+      if(!response.ok){const result=await readApiJson(response);throw new Error(result.message||'備份下載失敗');}
+      const blob=await readSystemBlob(response),disposition=response.headers.get('Content-Disposition')||'',match=disposition.match(/filename="([^"]+)"/),url=URL.createObjectURL(blob),anchor=document.createElement('a');
       anchor.href=url;anchor.download=match?.[1]||'704-backup.json.gz';document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
       window.dispatchEvent(new CustomEvent('operation-result',{detail:{ok:true}}));
     }catch(error){window.dispatchEvent(new CustomEvent('operation-result',{detail:{ok:false,message:error.message}}));throw error;}
     finally{window.dispatchEvent(new Event('operation-end'));}
   },
   attachments(post){return request('/school/attachments?post='+encodeURIComponent(post));},
-  async uploadAttachment(post,file,onProgress=()=>{}){if(file.size>400*1024*1024)throw new Error('單一公告附件不能超過 400 MB');const entry=await request('/school/attachments',{method:'POST',body:JSON.stringify({announcement_id:post,name:file.name,type:file.type||'application/octet-stream',size:file.size})});try{const chunkSize=4*1024*1024;for(let offset=0;offset<file.size||offset===0;offset+=chunkSize){const part=file.slice(offset,Math.min(file.size,offset+chunkSize)),complete=offset+part.size>=file.size;const response=await fetch(config.url.replace(/\/$/,'')+'/school/attachments/'+entry.id+'?complete='+complete,{method:'PATCH',credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/octet-stream'},body:part});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.message||'公告附件上傳失敗');onProgress(file.size?Math.min(100,Math.floor((offset+part.size)/file.size*100)):100);}}catch(e){await request('/school/attachments/'+entry.id,{method:'DELETE',silent:true}).catch(()=>{});throw e;}},
+  async uploadAttachment(post,file,onProgress=()=>{}){if(file.size>400*1024*1024)throw new Error('單一公告附件不能超過 400 MB');const entry=await request('/school/attachments',{method:'POST',body:JSON.stringify({announcement_id:post,name:file.name,type:file.type||'application/octet-stream',size:file.size})});try{const chunkSize=4*1024*1024;for(let offset=0;offset<file.size||offset===0;offset+=chunkSize){const part=file.slice(offset,Math.min(file.size,offset+chunkSize)),complete=offset+part.size>=file.size;const response=await fetch(config.url.replace(/\/$/,'')+'/school/attachments/'+entry.id+'?complete='+complete,{method:'PATCH',credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/octet-stream'},body:part});const result=await readApiJson(response);if(!response.ok)throw new Error(result.message||'公告附件上傳失敗');onProgress(file.size?Math.min(100,Math.floor((offset+part.size)/file.size*100)):100);}}catch(e){await request('/school/attachments/'+entry.id,{method:'DELETE',silent:true}).catch(()=>{});throw e;}},
   async downloadAttachment(id,name='公告附件'){
     const response=await fetch(config.url.replace(/\/$/,'')+'/school/attachments/'+encodeURIComponent(id),{
       credentials:'include',headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store',
     });
     if(!response.ok){
-      const result=await response.json().catch(()=>({}));
+      const result=await readApiJson(response);
       throw new Error(result.message||'公告附件下載失敗');
     }
     let blob;
     if(response.headers.get('Content-Type')?.includes('application/json')&&!response.headers.get('Content-Disposition')){
-      const file=await response.json();
+      const file=await readApiJson(response);
       blob=new Blob([Uint8Array.from(atob(file.data),character=>character.charCodeAt(0))],{type:'application/octet-stream'});
       name=file.name||name;
-    }else blob=await response.blob();
+    }else blob=await readSystemBlob(response);
     const url=URL.createObjectURL(blob),anchor=document.createElement('a');
     anchor.href=url;
     anchor.download=name;
@@ -116,7 +114,7 @@ export const cloud = {
         const part=file.slice(offset,Math.min(file.size,offset+chunkSize));
         const complete=offset+part.size>=file.size;
         const response=await fetch(config.url.replace(/\/$/,'')+'/school/chat-attachments/'+entry.id+'?complete='+complete,{method:'PATCH',credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/octet-stream'},body:part});
-        const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.message||'檔案上傳失敗');
+        const result=await readApiJson(response);if(!response.ok)throw new Error(result.message||'檔案上傳失敗');
         onProgress(file.size?Math.min(100,Math.floor((offset+part.size)/file.size*100)):100);
       }
       return entry;
@@ -127,14 +125,14 @@ export const cloud = {
   },
   async downloadChatAttachment(id,onProgress=()=>{}){
     const response=await fetch(config.url.replace(/\/$/,'')+'/school/chat-attachments/'+encodeURIComponent(id),{credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{})},cache:'no-store'});
-    if(!response.ok){const result=await response.json().catch(()=>({}));throw Error(result.message||'聊天附件下載失敗');}
+    if(!response.ok){const result=await readApiJson(response);throw Error(result.message||'聊天附件下載失敗');}
     let blob,name;
     onProgress(null);
-    if(response.headers.get('Content-Type')?.includes('application/json')&&!response.headers.get('Content-Disposition')?.includes('attachment')){const file=await response.json();name=file.name;const data=Uint8Array.from(atob(file.data),c=>c.charCodeAt(0));blob=new Blob([data],{type:file.type||'application/octet-stream'});}
+    if(response.headers.get('Content-Type')?.includes('application/json')&&!response.headers.get('Content-Disposition')?.includes('attachment')){const file=await readApiJson(response);name=file.name;const data=Uint8Array.from(atob(file.data),c=>c.charCodeAt(0));blob=new Blob([data],{type:file.type||'application/octet-stream'});}
     else{
-      const length=response.headers.get('Content-Encoding')?0:Number(response.headers.get('Content-Length')),reader=response.body?.getReader();
+      const length=response.headers.get('Content-Encoding')?0:Number(response.headers.get('Content-Length')),reader=response.body?systemReader(response):null;
       if(reader){const chunks=[];let received=0;try{while(true){const {value,done}=await reader.read();if(done)break;chunks.push(value);received+=value.byteLength;if(length>0)onProgress(Math.min(100,received/length*100));}}finally{reader.releaseLock();}blob=new Blob(chunks,{type:response.headers.get('Content-Type')||'application/octet-stream'});}
-      else blob=await response.blob();
+      else blob=await readSystemBlob(response);
       const disposition=response.headers.get('Content-Disposition')||'',match=disposition.match(/filename\*=UTF-8''([^;]+)/i);try{name=match?decodeURIComponent(match[1]):'聊天附件';}catch{name='聊天附件';}
     }
     onProgress(100);
@@ -144,7 +142,7 @@ export const cloud = {
     if(!['avatar','wallpaper'].includes(kind)||!(file instanceof File))throw new Error('圖片上傳格式錯誤');
     if(file.size>400*1024*1024)throw new Error('圖片檔案不能超過 400 MB');
     const entry=await request('/school/profile-files',{method:'POST',body:JSON.stringify({kind,type:file.type,size:file.size})}),chunkSize=4*1024*1024;
-    for(let offset=0;offset<file.size||offset===0;offset+=chunkSize){const part=file.slice(offset,Math.min(file.size,offset+chunkSize)),complete=offset+part.size>=file.size,response=await fetch(config.url.replace(/\/$/,'')+'/school/profile-files/'+entry.id+'?complete='+complete,{method:'PATCH',credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/octet-stream'},body:part}),result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.message||'圖片上傳失敗');onProgress(file.size?Math.min(100,Math.floor((offset+part.size)/file.size*100)):100);if(complete)return result.url;}
+    for(let offset=0;offset<file.size||offset===0;offset+=chunkSize){const part=file.slice(offset,Math.min(file.size,offset+chunkSize)),complete=offset+part.size>=file.size,response=await fetch(config.url.replace(/\/$/,'')+'/school/profile-files/'+entry.id+'?complete='+complete,{method:'PATCH',credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/octet-stream'},body:part}),result=await readApiJson(response);if(!response.ok)throw new Error(result.message||'圖片上傳失敗');onProgress(file.size?Math.min(100,Math.floor((offset+part.size)/file.size*100)):100);if(complete)return result.url;}
   },
   async login(email, password, portal, remember=false,captchaToken) {
     token = null;

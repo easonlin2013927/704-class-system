@@ -1,6 +1,8 @@
 import {openDialog,closeDialog} from './dialog-motion.js';
 import {maintenanceMessage,mountMaintenanceSettings} from './maintenance.js';
 import {prepareLogin,loginBlocked} from './login-preparation.js';
+import {initSystemFailureGuard} from './system-failure.js';
+import {systemError} from './system-errors.js';
 import {mountPasswordRecovery} from './password-recovery.js';
 import {initUIMotion,motionRemove} from './ui-motion.js';
 import {requestSecurityCode} from './otp.js';
@@ -25,7 +27,8 @@ import {lineIcon,bindIconMotion} from './interface-icons.js';
 import {isAppWindow,pwaDisplayModes} from './pwa.js';
 import {notify,confirmAction,promptLink} from './feedback.js';
 
-initConnectivityGuard();
+initConnectivityGuard(typeof __APP_VERSION__==='undefined'?'dev':__APP_VERSION__);
+initSystemFailureGuard({version:typeof __APP_VERSION__==='undefined'?'dev':__APP_VERSION__});
 
 let activeRole = portalRole(location.hash);
 function setupPwa(role){let link=document.querySelector('link[rel="manifest"]');if(!link){link=document.createElement('link');link.rel='manifest';document.head.append(link);}link.href=`./src/${role}.webmanifest`;let title=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(!title){title=document.createElement('meta');title.name='apple-mobile-web-app-title';document.head.append(title);}title.content=`704班級系統｜${role==='admin'?'管理員':portals[role].label}`;}
@@ -125,7 +128,7 @@ async function restoreSession(){
  sessionRestoreController=controller;
  const current=()=>sequence===sessionRestoreSequence&&role===activeRole;
  state.sessionRestore='checking';state.sessionRestoreError='';render();
- const timeout=setTimeout(()=>controller.abort(),15000);
+ const timeout=setTimeout(()=>controller.abort(systemError('SYS-NET-003')),15000);
  try{
   const profile=await cloud.me(controller.signal);
   clearTimeout(timeout);
@@ -265,6 +268,7 @@ function renderContent() {
 }
 
 window.addEventListener("session-expired",()=>{cancelSessionRestore();state.session=null;state.settingsOpen=false;state.adminView="dashboard";render();});
+window.addEventListener('system-restored',()=>{if(!state.session)restoreSession();});
 window.addEventListener("password-required",()=>{if(state.session){state.session.must_change_password=true;render();}});
 function renderPasswordChange(){
  app.innerHTML=`<main class="login-shell"><header class="login-masthead"><span class="portal-emblem">704</span><span>704班級系統</span></header><div class="login-center"><section class="login-panel"><div class="login-card"><h2>請更換密碼</h2><p class="muted">${escapeHtml(state.session.name)}，此帳號需要先更換密碼才能繼續使用。</p><form id="change-password-form"><label>目前密碼<input name="current_password" type="password" autocomplete="current-password"></label><label>新密碼<input name="new_password" type="password" autocomplete="new-password"></label><label>確認新密碼<input name="confirmation" type="password" autocomplete="new-password"></label><button type="submit" class="primary-button wide">儲存新密碼</button></form><button class="secondary-button wide" id="password-logout">登出</button><p id="password-message" role="status"></p></div></section></div></main>`;
