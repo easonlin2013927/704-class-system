@@ -4,6 +4,8 @@
 
 驗證區沿用系統黑底細線、小圓角與留白，保留 Google 官方深色驗證框及品牌。載入、完成、過期與錯誤提示搭配單色圖示及短動畫；裝置啟用減少動畫時停用動態，手機依可用寬度使用官方精簡尺寸。
 
+v0.48.1 將公開設定與檢修狀態提前並行讀取，允許登入後提前準備共用的 Google 驗證載入器，並預先建立 Google 與 gstatic 連線。檢修中的非管理員入口不建立登入表單與驗證元件。Google 的真人挑戰判定及使用者網路狀態仍會影響勾選後的耗時。
+
 ## 建立金鑰
 
 1. 使用管理者 Google 帳號開啟 [reCAPTCHA 管理頁](https://www.google.com/recaptcha/admin/create)。
@@ -27,15 +29,13 @@ RECAPTCHA_SECRET_KEY=你的SecretKey
 RECAPTCHA_HOSTNAMES=easonlin2013927.github.io
 ```
 
-儲存後執行：
+儲存後依 [API 部署指南](../deploy/README.md) 更新主機，使用對應 Release 的已簽署來源封裝。再重新開啟登入頁，確認公開設定與真人驗證。
 
 ```bash
 chmod 600 "$HOME/.config/704-api/mail-0194.env"
-curl -fsSL https://raw.githubusercontent.com/easonlin2013927/704-class-system/main/deploy/update-api.sh -o /tmp/704-update-api.sh
-bash /tmp/704-update-api.sh
 ```
 
-確認顯示 `DEPLOY_OK v0.46.0`，再重新開啟登入頁。Worker 不需更新，亦不需資料庫遷移。
+本次驗證載入改善屬前端更新。檢修封鎖需要 API 已支援 v0.48.0 的檢修設定。
 
 ## 驗證與故障處理
 

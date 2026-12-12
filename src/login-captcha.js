@@ -18,6 +18,11 @@ function loadRecaptcha(){
  return loading;
 }
 
+export function preloadLoginCaptcha(config){
+ if(config?.recaptcha?.enabled===true&&config.recaptcha.siteKey)return loadRecaptcha();
+ return Promise.resolve();
+}
+
 export function mountLoginCaptcha(host,loadConfig){
  let disposed=false,ready=false,enabled=false,token='',widgetId=null,sdk,statusMotion;
  host.setAttribute('role','group');

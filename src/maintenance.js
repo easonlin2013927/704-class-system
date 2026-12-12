@@ -1,13 +1,5 @@
 export const maintenanceMessage='系統目前檢修中，請稍後再試';
 
-export function applyLoginMaintenance(root,role,enabled) {
-  const blocked=role!=='admin'&&enabled===true;
-  const notice=root.querySelector('#login-maintenance');
-  const controls=root.querySelector('#login-access');
-  if(notice){notice.textContent=maintenanceMessage;notice.hidden=!blocked;}
-  if(controls)controls.disabled=blocked;
-}
-
 export async function mountMaintenanceSettings(host,cloud) {
   const toggle=host.querySelector('input');
   const button=host.querySelector('button');

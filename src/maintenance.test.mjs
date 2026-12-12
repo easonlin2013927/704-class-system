@@ -1,17 +1,11 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyLoginMaintenance,maintenanceMessage} from './maintenance.js';
+import {loginBlocked} from './login-preparation.js';
 
-test('all non-admin login screens show maintenance and disable the complete login group',()=>{
+test('maintenance gates all non-admin portals and reopens after it is disabled',()=>{
   for(const role of ['student','teacher','assistant','admin']){
-    const notice={hidden:true,textContent:''},controls={disabled:false};
-    const root={querySelector:selector=>selector==='#login-maintenance'?notice:controls};
-    applyLoginMaintenance(root,role,true);
-    assert.equal(controls.disabled,role!=='admin');
-    assert.equal(notice.hidden,role==='admin');
-    assert.equal(notice.textContent,maintenanceMessage);
-    applyLoginMaintenance(root,role,false);
-    assert.equal(controls.disabled,false);
-    assert.equal(notice.hidden,true);
+    assert.equal(loginBlocked(role,{maintenance:{enabled:true}}),role!=='admin');
+    assert.equal(loginBlocked(role,{maintenance:{enabled:false}}),false);
+    assert.equal(loginBlocked(role,{}),false);
   }
 });

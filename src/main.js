@@ -1,5 +1,6 @@
 import {openDialog,closeDialog} from './dialog-motion.js';
-import {applyLoginMaintenance,mountMaintenanceSettings} from './maintenance.js';
+import {maintenanceMessage,mountMaintenanceSettings} from './maintenance.js';
+import {prepareLogin,loginBlocked} from './login-preparation.js';
 import {mountPasswordRecovery} from './password-recovery.js';
 import {initUIMotion,motionRemove} from './ui-motion.js';
 import {requestSecurityCode} from './otp.js';
@@ -12,7 +13,7 @@ import {mountAccountProviders} from './account-providers.js';
 import {sanitizeHtml,stripHtml} from './rich-html.js';
 import { cloud } from "./cloud.js";
 import { mountProviderLogin } from "./firebase-auth.js";
-import {mountLoginCaptcha} from './login-captcha.js';
+import {mountLoginCaptcha,preloadLoginCaptcha} from './login-captcha.js';
 import { initConnectivityGuard } from "./connectivity.js?v=0.46.0";
 import {summarize,exportBroadcast} from './broadcast.js?v=0.46.0';
 import {mountMailboxes} from './mailboxes.js?v=0.46.0';
@@ -214,6 +215,10 @@ let previousViewKey='';
 let revealedSession=null;
 let entryMotion=Promise.resolve();
 let loginCaptcha=null;
+let initialLoginPreparation=null,loginRenderSequence=0;
+function loadLoginPreparation(role){
+ return prepareLogin(role,{loadBanner:()=>cloud.publicBanner(),loadConfig:()=>cloud.authConfig(),preloadCaptcha:preloadLoginCaptcha});
+}
 function render() {
   const key=JSON.stringify([activeRole,state.session?.id,state.sessionRestore,state.settingsOpen?state.settingsTab:'',state.adminView,state.schoolView,state.selectedId,state.editingId,state.session?.must_change_password]);
   renderContent();
@@ -228,6 +233,7 @@ function render() {
   if(view)entryMotion=videoEntrance(view,{initial,key});
 }
 function renderContent() {
+  loginRenderSequence++;
   loginCaptcha?.dispose();loginCaptcha=null;
   disposeSchool();
   if(!state.session || state.themePreview?.accountId!==state.session.id)state.themePreview=null;
@@ -237,6 +243,10 @@ function renderContent() {
   const validWallpaper=/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(wallpaper)||/^https:\/\/[^/]+\/school\/profile-files\/[0-9a-f-]{36}$/i.test(wallpaper);
   document.body.classList.toggle('has-wallpaper',validWallpaper);
   if(validWallpaper)document.body.style.setProperty('--user-wallpaper',`url("${wallpaper}")`);else document.body.style.removeProperty('--user-wallpaper');
+  if(!state.session&&loginBlocked(activeRole,state.banner)){
+    renderLoginStatus(maintenanceMessage,'檢修結束後即可重新登入。',true);
+    return;
+  }
   if(activeRole!=='admin'){
     if(!isPwaWindow())return pwaContextReady?renderInstallGuide():renderPwaCheck();
     if(!pwaSessionStarted){queueMicrotask(syncPwaContext);return renderPwaCheck();}
@@ -262,6 +272,7 @@ function renderPasswordChange(){
  document.querySelector("#change-password-form").addEventListener("submit",async event=>{event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget)),button=event.currentTarget.querySelector('[type="submit"]'),message=document.querySelector("#password-message");if(data.new_password!==data.confirmation){message.textContent="兩次輸入的新密碼不相同";return;}button.disabled=true;try{const profile=await changePasswordWithApproval(data);state.session={...profile,name:profile.display_name};state.settingsOpen=false;state.adminView="dashboard";state.editingId=null;state.selectedId=null;state.announcements=[];state.countdowns=[];try{state.announcements=await cloud.list();state.countdowns=await cloud.countdowns();}catch(error){toast(error.message,"error");}render();toast("密碼已更新");}catch(error){message.textContent=error.message;}finally{button.disabled=false;}});
 }
 async function finishLogin(profile,isCurrent) {
+      initialLoginPreparation=null;
       const sequence=sessionRestoreSequence;
       isCurrent??=()=>sequence===sessionRestoreSequence;
       if (!portalAcceptsRole(activeRole,profile.role)) throw new Error("帳號不屬於此登入入口，請使用管理員提供的正確連結。");
@@ -300,7 +311,35 @@ async function finishLogin(profile,isCurrent) {
       state.editingId = null;
       render();
 }
-function renderLogin() {
+function renderLoginStatus(title,message='',retry=false){
+ app.innerHTML=`<main class="offline-screen" id="maintenance-screen"><section class="offline-card"><h1>${escapeHtml(title)}</h1>${message?`<p role="status">${escapeHtml(message)}</p>`:''}${retry?'<button type="button" class="secondary-button" id="maintenance-retry">重新檢查</button>':''}</section></main>`;
+ document.querySelector('#maintenance-retry')?.addEventListener('click',async event=>{
+  const button=event.currentTarget;
+  button.disabled=true;
+  await refreshBanner();
+  if(button.isConnected)render();
+ });
+}
+function renderLogin(){
+ const sequence=loginRenderSequence,role=activeRole;
+ document.title=portals[role].title+"｜704班級系統";
+ renderLoginStatus('正在確認系統狀態…');
+ const preparation=initialLoginPreparation||loadLoginPreparation(role);
+ initialLoginPreparation=null;
+ preparation.then(({banner,config})=>{
+  if(sequence!==loginRenderSequence||state.session||role!==activeRole)return;
+  state.banner=banner;
+  state.marquee={enabled:banner.marqueeEnabled,content:banner.marquee||''};
+  if(loginBlocked(role,banner)){
+   renderLoginStatus(maintenanceMessage,'檢修結束後即可重新登入。',true);
+   return;
+  }
+  renderLoginForm(config);
+ }).catch(error=>{
+  if(sequence===loginRenderSequence&&!state.session&&role===activeRole)renderLoginStatus('暫時無法確認系統狀態',error.message,true);
+ });
+}
+function renderLoginForm(firstConfig) {
   const portal = portals[activeRole];
   document.title = portal.title + "｜704班級系統";
   app.innerHTML = `
@@ -314,7 +353,6 @@ function renderLogin() {
           <div class="portal-pill"><span></span>${portal.eyebrow}</div>
           <h1>${portal.title}</h1>
           <p class="muted">${portal.description}</p>
-          <p id="login-maintenance" role="alert" hidden></p>
           ${activeRole==='teacher'?'<p class="helper"><a href="./assistant/">小老師請使用專用入口</a></p>':''}
           <fieldset id="login-access" style="border:0;padding:0;margin:0;min-width:0" aria-label="登入">
           <div id="login-captcha" class="login-captcha" tabindex="-1" aria-label="登入人機驗證" hidden></div>
@@ -343,12 +381,12 @@ function renderLogin() {
   const loginFailed=error=>{state.session=null;cloud.logout();toast(error.message,'error',{presentation:'banner',title:'登入失敗'});};
   let captcha;
   const loadConfig=()=>{
-    const config=cloud.authConfig(),verification={getToken:()=>captcha.getToken(),reset:()=>captcha.reset()};
+    const config=firstConfig||cloud.authConfig(),verification={getToken:()=>captcha.getToken(),reset:()=>captcha.reset()};
+    firstConfig=null;
     for(const provider of ['google','github','microsoft'])mountProviderLogin(document.querySelector('#'+provider+'-login'), activeRole, loginComplete, loginFailed,provider,config,verification).catch(error=>toast(error.message,'error',{presentation:'banner',title:'登入服務暫時無法使用'}));
     return config;
   };
   captcha=loginCaptcha=mountLoginCaptcha(document.querySelector('#login-captcha'),loadConfig);
-  applyLoginMaintenance(app,activeRole,state.banner.maintenance?.enabled);
   document.querySelector("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     if(activeRole!=='admin'&&state.banner.maintenance?.enabled)return;
@@ -836,8 +874,9 @@ function marqueeMarkup(login=false){
 
 async function refreshBanner() {
   try {
+    const wasBlocked=loginBlocked(activeRole,state.banner);
     state.banner = await cloud.publicBanner();
-    if(!state.session)applyLoginMaintenance(app,activeRole,state.banner.maintenance?.enabled);
+    if(!state.session&&wasBlocked!==loginBlocked(activeRole,state.banner)){render();return;}
     state.marquee = { enabled: state.banner.marqueeEnabled, content: state.banner.marquee || "" };
     if (!state.session) {
       const slogan = document.querySelector(".login-slogan");
@@ -1008,6 +1047,10 @@ function mountBroadcast(){
  load();
 }
 
+if(activeRole==='admin'||isPwaWindow()){
+ initialLoginPreparation=loadLoginPreparation(activeRole);
+ initialLoginPreparation.catch(()=>{});
+}
 render();
 registerPwaInBackground();
 refreshBanner();
