@@ -93,6 +93,97 @@
 #offline-retry:focus-visible { outline: 2px solid #fafafa; outline-offset: 4px; }
 #offline-retry:disabled { cursor: wait; opacity: .65; }
 
+#maintenance-screen {
+  box-sizing: border-box;
+  background: radial-gradient(ellipse at 50% 42%, #15191e 0, #090b0e 58%, #050607 100%);
+}
+
+#maintenance-screen .maintenance-card {
+  box-sizing: border-box;
+  width: min(100%, 480px);
+  padding: 40px 32px 28px;
+  border: 1px solid #30353c;
+  border-radius: 20px;
+  background: #111418;
+  text-align: center;
+  box-shadow: 0 20px 64px #0005;
+}
+
+.maintenance-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 24px;
+  border: 1px solid #67532e;
+  border-radius: 18px;
+  color: #f1c979;
+  background: #30291d;
+}
+.maintenance-icon svg { width: 32px; height: 32px; }
+#maintenance-screen .maintenance-brand {
+  margin: 0 0 12px;
+  color: #a5afbb;
+  font-size: .8125rem;
+  line-height: 1.5;
+  letter-spacing: .08em;
+}
+#maintenance-screen h1 {
+  margin: 0 0 16px;
+  color: #f4f6f8;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: .01em;
+  overflow-wrap: anywhere;
+}
+#maintenance-screen .maintenance-description {
+  margin: 0 auto;
+  max-width: 30ch;
+  color: #b2bbc6;
+  font-size: .9375rem;
+  line-height: 1.85;
+  text-wrap: pretty;
+}
+#maintenance-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  margin-top: 28px;
+  padding: 10px 20px;
+  border: 1px solid #4a5665;
+  border-radius: 10px;
+  color: #f4f6f8;
+  background: #28323f;
+  font: inherit;
+  font-size: .9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+#maintenance-retry svg { width: 18px; height: 18px; flex: none; }
+#maintenance-retry:hover { background: #354355; border-color: #8190a3; }
+#maintenance-retry:focus-visible { outline: 2px solid #f1c979; outline-offset: 4px; }
+#maintenance-retry:disabled { cursor: wait; opacity: .65; }
+#maintenance-screen .maintenance-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 28px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid #2b3037;
+  color: #929eac;
+  font-size: .75rem;
+  line-height: 1.6;
+}
+.maintenance-note svg { width: 15px; height: 15px; flex: none; }
+
+@media (max-width: 480px) {
+  #maintenance-screen .maintenance-card { padding: 28px 20px 24px; border-radius: 16px; }
+}
+
 @media (max-width: 480px) {
   .offline-screen { padding: 16px; }
   .offline-card { padding: 28px 24px 32px; }

@@ -32,7 +32,9 @@ test('actual login renderer waits for status and replaces non-admin login with a
   assert.equal(preloads,role==='admin'?1:0);
   if(role!=='admin'){
    assert.match(context.app.innerHTML,/offline-screen/);
-   assert.match(context.app.innerHTML,/系統目前檢修中，請稍後再試/);
+   assert.match(context.app.innerHTML,/<h1 id="maintenance-title">系統目前檢修中<\/h1>/);
+   assert.match(context.app.innerHTML,/請稍後再試，檢修結束後即可重新登入/);
+   assert.match(context.app.innerHTML,/maintenance-icon/);
    assert.doesNotMatch(context.app.innerHTML,/<form|<iframe|login-captcha/);
   }
  }

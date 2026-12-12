@@ -22,3 +22,7 @@ API 與資料庫必須正常運作，登入頁才能取得檢修狀態。硬碟�
 - [教師](https://easonlin2013927.github.io/704-class-system/teacher/)
 - [小老師](https://easonlin2013927.github.io/704-class-system/assistant/)
 - [管理員](https://easonlin2013927.github.io/704-class-system/admin/)
+
+## v0.48.2
+
+修正檢修畫面標題過大與斷行比例，加入扳手、重新檢查及時鐘圖示，改善卡片留白、手機排版與鍵盤焦點。登入限制及管理員操作方式維持原設定。

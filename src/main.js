@@ -312,7 +312,10 @@ async function finishLogin(profile,isCurrent) {
       render();
 }
 function renderLoginStatus(title,message='',retry=false){
- app.innerHTML=`<main class="offline-screen" id="maintenance-screen"><section class="offline-card"><h1>${escapeHtml(title)}</h1>${message?`<p role="status">${escapeHtml(message)}</p>`:''}${retry?'<button type="button" class="secondary-button" id="maintenance-retry">重新檢查</button>':''}</section></main>`;
+ const maintenance=title===maintenanceMessage;
+ const statusPath=maintenance?'<path d="M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18a2.1 2.1 0 0 0 3 3l5.3-5.3a5 5 0 0 0 6.4-6.4l-3.3 3.3-3-3z"/>':retry?'<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/>':'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
+ const svg=path=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`;
+ app.innerHTML=`<main class="offline-screen" id="maintenance-screen"><section class="offline-card maintenance-card" aria-labelledby="maintenance-title"><div class="maintenance-icon">${svg(statusPath)}</div><p class="maintenance-brand">704 班級系統</p><h1 id="maintenance-title">${escapeHtml(maintenance?'系統目前檢修中':title)}</h1>${message?`<p class="maintenance-description" role="status">${maintenance?'請稍後再試，':''}${escapeHtml(message)}</p>`:''}${retry?`<button type="button" id="maintenance-retry">${svg('<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 11.5-1L20 9M4 15l2.5 3A7 7 0 0 0 18 17"/>')}<span>重新檢查</span></button>`:''}${maintenance?`<p class="maintenance-note">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<span>系統恢復後，畫面會自動更新</span></p>`:''}</section></main>`;
  document.querySelector('#maintenance-retry')?.addEventListener('click',async event=>{
   const button=event.currentTarget;
   button.disabled=true;

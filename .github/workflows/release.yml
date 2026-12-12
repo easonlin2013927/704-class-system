@@ -42,6 +42,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.48.1 >/dev/null 2>&1; then
-            gh release create v0.48.1 --target "$GITHUB_SHA" --title "v0.48.1 檢修封鎖畫面與驗證載入改善" --notes-file deploy/RELEASE.md 704-source.tar
+          if ! gh release view v0.48.2 >/dev/null 2>&1; then
+            gh release create v0.48.2 --target "$GITHUB_SHA" --title "v0.48.2 檢修畫面排版與圖示改善" --notes-file deploy/RELEASE.md 704-source.tar
           fi
