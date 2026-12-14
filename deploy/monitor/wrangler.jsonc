@@ -1,0 +1,11 @@
+{
+  "name": "704-operations-monitor",
+  "main": "index.mjs",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  "triggers": { "crons": ["* * * * *"] },
+  "durable_objects": { "bindings": [{ "name": "OPERATIONS_STORE", "class_name": "OperationsControl" }] },
+  "migrations": [{ "tag": "operations-v1", "new_sqlite_classes": ["OperationsControl"] }]
+}

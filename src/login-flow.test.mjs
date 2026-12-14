@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {prepareLogin,loginBlocked} from './login-preparation.js';
+import {maintenanceDescription} from './operations-ui.js';
 
 const source=readFileSync(new URL('./main.js',import.meta.url),'utf8');
 const loginSource=source.slice(source.indexOf('function renderLoginStatus('),source.indexOf('function renderLoginForm('));
@@ -11,7 +12,7 @@ test('actual login renderer waits for status and replaces non-admin login with a
  for(const role of ['student','teacher','assistant','admin']){
   let resolveBanner,forms=0,preloads=0;
   const context={
-   app:{innerHTML:''},document:{querySelector:()=>null},escapeHtml:value=>value,
+   app:{innerHTML:''},document:{querySelector:()=>null},escapeHtml:value=>value,maintenanceDescription,
    activeRole:role,loginRenderSequence:1,state:{session:null},initialLoginPreparation:null,
    portals:{[role]:{title:role}},maintenanceMessage:'系統目前檢修中，請稍後再試',
    loginBlocked:(role,banner)=>role!=='admin'&&banner.maintenance.enabled,
@@ -49,7 +50,7 @@ test('maintenance retry follows the installation gate in an ordinary browser',as
   loginRenderSequence:0,loginCaptcha:null,disposeSchool(){},applyTheme(){},syncPresence(){},
   isPwaWindow:()=>false,pwaContextReady:true,loginBlocked,
   renderInstallGuide:()=>{installGuide++;},renderPwaCheck:()=>{},
-  escapeHtml:value=>value,maintenanceMessage:'系統目前檢修中，請稍後再試',
+  escapeHtml:value=>value,maintenanceMessage:'系統目前檢修中，請稍後再試',maintenanceDescription,
   renderLoginForm:()=>{forms++;},
  };
  context.refreshBanner=async()=>{context.state.banner={maintenance:{enabled:false}};};

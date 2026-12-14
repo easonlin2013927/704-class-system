@@ -1,13 +1,15 @@
 import {codeForStatus,errorDocument,systemErrors} from '../../src/system-errors.js';
 import {handleErrorReport} from './error-reports.mjs';
 import packageData from '../../package.json' with {type:'json'};
+import {readSchedule,maintenanceResult,maintenanceBlocked,adminOperations} from './operations.mjs';
+import {mergeMaintenance} from '../monitor/control.mjs';
 export {ErrorReportStore} from './error-reports.mjs';
 const UPSTREAM='https://api704.easonlin2013927.dpdns.org';
 const ORIGIN='https://easonlin2013927.github.io';
 const MAX_BODY=4*1024*1024;
 const METHODS=['GET','POST','PUT','PATCH','DELETE','OPTIONS'];
 const ID='[0-9a-fA-F-]{36}';
-const paths=new RegExp(`^(?:/(?:health|login|logout|me)|/account/(?:password|security-code/request|providers(?:/(?:google|github|microsoft))?)|/auth/firebase|/auth/email/(?:verify-confirm|password-reset/(?:request|confirm|code/(?:verify|confirm)))|/public/(?:banner|auth-config)|/settings/(?:banner|marquee|maintenance)|/admin/(?:accounts(?:/${ID})?|status)|/(?:announcements|countdowns)(?:/${ID}(?:/comments(?:/${ID})?)?)?|/school/[a-z-]+(?:/${ID}(?:/(?:check|messages|members|leave|report|download|replies|remind))?)?)$`);
+const paths=new RegExp(`^(?:/(?:health|login|logout|me)|/account/(?:password|security-code/request|providers(?:/(?:google|github|microsoft))?)|/auth/firebase|/auth/email/(?:verify-confirm|password-reset/(?:request|confirm|code/(?:verify|confirm)))|/public/(?:banner|auth-config)|/settings/(?:banner|marquee|maintenance|operations(?:/(?:test-email|retry-notifications|check))?)|/admin/(?:accounts(?:/${ID})?|status)|/(?:announcements|countdowns)(?:/${ID}(?:/comments(?:/${ID})?)?)?|/school/[a-z-]+(?:/${ID}(?:/(?:check|messages|members|leave|report|download|replies|remind))?)?)$`);
 function responseHeaders(origin){const h=new Headers({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin','Content-Type':'application/json; charset=utf-8'});if(origin===ORIGIN){h.set('Access-Control-Allow-Origin',ORIGIN);h.set('Access-Control-Allow-Credentials','true');h.set('Access-Control-Allow-Methods',METHODS.join(', '));h.set('Access-Control-Allow-Headers','Content-Type, Authorization');h.set('Access-Control-Expose-Headers','Content-Disposition, Content-Length');h.set('Access-Control-Max-Age','600');}return h;}
 function error(status,message,headers,code='SYS-API-001',request){
  const requestId=headers.get('X-704-Request-ID');
@@ -46,7 +48,20 @@ export async function proxyRequest(request,{fetchUpstream=fetch,env={}}={}){
  if(origin)upstreamHeaders.set('Origin',origin);
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
  try{
+  if(url.pathname.startsWith('/settings/operations'))return await adminOperations(request,env,upstreamHeaders,headers,{fetchUpstream});
   const body=['GET','HEAD'].includes(request.method)?undefined:await readBody(request);
+  let portal;try{if(body)portal=JSON.parse(new TextDecoder().decode(body)).portal;}catch{}
+  let schedule=null,operationsUnavailable=false;
+  if(['/public/banner','/login','/auth/firebase'].includes(url.pathname)||url.pathname==='/me'&&request.method==='GET'){
+   try{schedule=await readSchedule(env);}catch{
+    operationsUnavailable=true;
+    if(!(['/login','/auth/firebase'].includes(url.pathname)&&portal==='admin')&&url.pathname!=='/me')return fail(503,'SYS-API-005');
+   }
+  }
+  if(schedule?.active&&url.pathname==='/public/banner')return new Response(JSON.stringify(maintenanceResult(schedule)),{status:200,headers});
+  if(schedule?.active&&['/login','/auth/firebase'].includes(url.pathname)){
+   if(portal!=='admin')return maintenanceBlocked(schedule,headers);
+  }
   const target=new URL(url.pathname+url.search,UPSTREAM);
   const upstream=await fetchUpstream(target.href,{method:request.method,headers:upstreamHeaders,body,redirect:'manual',signal:controller.signal,cf:{cacheTtl:0,cacheEverything:false}});
   if(upstream.status>=300&&upstream.status<400)return fail(502,'SYS-HOST-006');
@@ -56,6 +71,9 @@ export async function proxyRequest(request,{fetchUpstream=fetch,env={}}={}){
   let result;
   try{result=await upstream.json();}catch(cause){if(controller.signal.aborted)throw cause;return fail(502,upstream.status>=500?codeForStatus(upstream.status):'SYS-API-003');}
   if(!result||typeof result!=='object')return fail(502,'SYS-API-004');
+  if(upstream.ok&&url.pathname==='/public/banner')result.maintenance=mergeMaintenance(result.maintenance,schedule);
+  if(upstream.ok&&url.pathname==='/me'&&request.method==='GET'&&schedule?.active&&result.role!=='admin')return maintenanceBlocked(schedule,headers);
+  if(upstream.ok&&url.pathname==='/me'&&request.method==='GET'&&operationsUnavailable&&result.role!=='admin')return fail(503,'SYS-API-005');
   if(upstream.status>=500&&result.code!=='SYSTEM_MAINTENANCE')return fail(upstream.status<=599?upstream.status:502,codeForStatus(upstream.status));
   if(['/login','/account/password','/auth/firebase'].includes(url.pathname)&&upstream.ok){if(/^[0-9a-f]{64}$/.test(result.token||'')){headers.append('Set-Cookie','__Host-704session=; Path=/; Secure; HttpOnly; SameSite=None; Max-Age=0');headers.append('Set-Cookie',`__Host-704session=${result.token}; Path=/; Secure; HttpOnly; SameSite=None; Partitioned${result.remembered?'; Max-Age=34560000':''}`);}return new Response(JSON.stringify(result),{status:upstream.status,headers});}
   if(url.pathname==='/logout'){headers.append('Set-Cookie','__Host-704session=; Path=/; Secure; HttpOnly; SameSite=None; Partitioned; Max-Age=0');headers.append('Set-Cookie','__Host-704session=; Path=/; Secure; HttpOnly; SameSite=None; Max-Age=0');}

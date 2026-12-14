@@ -16,6 +16,9 @@
 
 .is-offline { overflow: hidden; }
 
+.maintenance-plan-notice { margin: 20px 0; padding: 16px; border: 1px solid #8d7540; border-radius: 12px; background: #77622918; }
+.maintenance-plan-notice p { margin: 8px 0 0; font-size: .875rem; line-height: 1.7; }
+
 .is-offline #app,
 .is-offline .toast-region,
 .is-offline #operation-progress { visibility: hidden; }

@@ -1,9 +1,15 @@
-# v0.50.2 GitHub 回報連線相容性修正
+# v0.51.0 外部監測、加密備份與檢修排程
 
-GitHub 回報連線改用 manual 重新導向模式，符合目前 Worker 的相容性日期，並維持不跟隨重新導向、不轉送權杖到其他網址。加入對應回歸檢查。
+新增不依賴樹莓派的每分鐘監測、持續故障與恢復郵件、備份失敗及逾期通知，並提供管理員設定介面、限額及安全寄件設定。
 
-保留 67 種錯誤代碼、一鍵 GitHub Issue、v0.50.1 獨立錯誤頁修正，以及持久去重、限額與清理。既有 Secret 與回報紀錄保留，原 API 及資料庫不需更新。
+提供 Windows 跨裝置備份程式：SSH 拉取一致的 PostgreSQL 與附件副本，隔離還原資料庫、核對附件 SHA-256、restic 加密並實際讀回驗證。首次真實驗證成功後才安裝每日排程，不自動刪除舊備份。
 
-固定入口 https://easonlin2013927.github.io/704-class-system/
-錯誤代碼 https://github.com/easonlin2013927/704-class-system/wiki/System-Error-Codes
-回報說明 https://github.com/easonlin2013927/704-class-system/wiki/One-Click-Reports
+預定檢修支援台北時間輸入、公開預告及預計恢復時間；期間在非管理員驗證與登入前攔截，管理員仍可登入。結束不會解除手動檢修。
+
+部署新增 704-operations-monitor Worker 及主 Worker 服務綁定；不更改 API 程式、資料庫結構或既有資料。郵件需安全設定 Gmail 憑證；備份需 SSH 授權、使用者選定目的地及通過首次正式驗證。Windows 副本驗證不等於 OneDrive 雲端同步已確認。Firebase Spark 不會自動升級付費。
+
+驗證包含登入攔截、權限、排程邊界、監測與 SMTP 錯誤情境，以及 Linux 真正 PostgreSQL 還原與 Windows DPAPI / restic 讀回 CI。
+
+固定入口：https://easonlin2013927.github.io/704-class-system/
+管理員：https://easonlin2013927.github.io/704-class-system/admin/
+使用說明：https://github.com/easonlin2013927/704-class-system/wiki/Operations-and-Backups

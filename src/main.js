@@ -3,6 +3,7 @@ import {maintenanceMessage,mountMaintenanceSettings} from './maintenance.js';
 import {prepareLogin,loginBlocked} from './login-preparation.js';
 import {initSystemFailureGuard} from './system-failure.js';
 import {systemError} from './system-errors.js';
+import {operationsMarkup,mountOperations,maintenanceDescription,maintenanceNotice} from './operations-ui.js';
 import {mountPasswordRecovery} from './password-recovery.js';
 import {initUIMotion,motionRemove} from './ui-motion.js';
 import {requestSecurityCode} from './otp.js';
@@ -247,7 +248,7 @@ function renderContent() {
   document.body.classList.toggle('has-wallpaper',validWallpaper);
   if(validWallpaper)document.body.style.setProperty('--user-wallpaper',`url("${wallpaper}")`);else document.body.style.removeProperty('--user-wallpaper');
   if(!state.session&&loginBlocked(activeRole,state.banner)){
-    renderLoginStatus(maintenanceMessage,'檢修結束後即可重新登入。',true);
+    renderLoginStatus(maintenanceMessage,maintenanceDescription(state.banner),true);
     return;
   }
   if(activeRole!=='admin'){
@@ -338,7 +339,7 @@ function renderLogin(){
   state.banner=banner;
   state.marquee={enabled:banner.marqueeEnabled,content:banner.marquee||''};
   if(loginBlocked(role,banner)){
-   renderLoginStatus(maintenanceMessage,'檢修結束後即可重新登入。',true);
+   renderLoginStatus(maintenanceMessage,maintenanceDescription(state.banner),true);
    return;
   }
   renderLoginForm(config);
@@ -359,7 +360,7 @@ function renderLoginForm(firstConfig) {
         <div class="login-card">
           <div class="portal-pill"><span></span>${portal.eyebrow}</div>
           <h1>${portal.title}</h1>
-          <p class="muted">${portal.description}</p>
+          <p class="muted">${portal.description}</p><div id="planned-maintenance-notice">${maintenanceNotice(state.banner)}</div>
           ${activeRole==='teacher'?'<p class="helper"><a href="./assistant/">小老師請使用專用入口</a></p>':''}
           <fieldset id="login-access" style="border:0;padding:0;margin:0;min-width:0" aria-label="登入">
           <div id="login-captcha" class="login-captcha" tabindex="-1" aria-label="登入人機驗證" hidden></div>
@@ -982,7 +983,7 @@ function renderSiteSettings() {
     <p>管理登入頁與網站顯示設定。</p></div>
     ${state.session.permissions?.site_settings?'<section class="editor-card system-status"><h2>系統狀態</h2><p id="status-message" role="status">載入中…</p><div class="table-scroll"><table class="status-table"><caption>服務執行環境資訊</caption><thead><tr><th scope="col">項目</th><th scope="col">目前狀態</th></tr></thead><tbody id="status-rows"></tbody></table></div><button id="refresh-status-table" class="secondary-button">重新整理</button></section>':""}
     ${state.session.role==='admin'?'<section class="editor-card" id="maintenance-settings"><h2>檢修模式</h2><label class="switch-row"><input type="checkbox"><span class="switch"></span><span><strong>啟用系統檢修模式</strong><small>啟用後，學生、教師與小老師無法登入或恢復登入。管理員仍可登入並關閉檢修模式。</small></span></label><button type="button" class="secondary-button">儲存檢修設定</button><p role="status">載入中…</p></section>':''}
-    <section class="editor-card"><p id="settings-message" role="status">載入設定中…</p>
+    ${state.session.role==='admin'?operationsMarkup():''}<section class="editor-card"><p id="settings-message" role="status">載入設定中…</p>
     <div id="settings-fields" hidden>
       <label class="switch-row"><input id="banner-enabled" type="checkbox"><span class="switch"></span><span><strong>啟用標語編輯器與登入標語</strong><small>停用會隱藏標語，已儲存的內容仍會保留。</small></span></label>
       <div id="banner-editor-section" hidden><label class="editor-label" for="rich-editor">標語內容</label>${editorMarkup()}
@@ -994,6 +995,7 @@ function renderSiteSettings() {
   bindHeader();bindSettingsTabs();
   const maintenanceHost=document.querySelector('#maintenance-settings');
   if(maintenanceHost)mountMaintenanceSettings(maintenanceHost,cloud);
+  const operationsHost=document.querySelector('#operations-settings');if(operationsHost)mountOperations(operationsHost,cloud);
   if(state.session.permissions?.site_settings)mountNotificationGate();if(state.session.permissions?.broadcast)mountBroadcast();
   document.querySelector("#close-settings").addEventListener("click",goHome);
   bindStatusTable();

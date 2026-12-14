@@ -9,3 +9,5 @@
 [系統錯誤代碼與故障排查](https://github.com/easonlin2013927/704-class-system/wiki/System-Error-Codes)
 
 [一鍵問題回報](https://github.com/easonlin2013927/704-class-system/wiki/One-Click-Reports)
+
+[外部監測、異地備份與預定檢修](https://github.com/easonlin2013927/704-class-system/wiki/Operations-and-Backups)
