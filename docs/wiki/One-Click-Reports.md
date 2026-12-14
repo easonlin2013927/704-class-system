@@ -50,3 +50,5 @@ npx.cmd wrangler secret put GITHUB_REPORT_TOKEN --config deploy/worker/wrangler.
 ## v0.50.1 相容性修正
 
 獨立 Worker 錯誤頁與備援頁改使用打包前產生的回報腳本，避免 Worker 打包器加入的外部函式使按鈕失效。既有權杖、去重紀錄與限額保留，不需重新設定。
+
+v0.50.2 將 GitHub 連線固定為不自動跟隨重新導向的 `manual` 模式，支援專案目前的 Worker 相容性日期。參考 [Cloudflare 重新導向模式相容性](https://developers.cloudflare.com/changelog/post/2026-11-28-fetch-redirect-error/)。

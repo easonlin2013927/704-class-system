@@ -1,4 +1,4 @@
-const APP_VERSION = '0.50.1';
+const APP_VERSION = '0.50.2';
 const CACHE_NAME = `704-class-system-${APP_VERSION}`;
 /* SYSTEM_FALLBACK_START */
 const SYSTEM_FALLBACK_HTML='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>系統暫時無法使用</title><h1>目前無法開啟系統</h1><p>錯誤代碼 SYS-WEB-009</p><button onclick="location.reload()">重新載入</button></html>';
@@ -13,8 +13,8 @@ const APP_SHELL = [
   './teacher/',
   './assistant/',
   './admin/',
-  './assets/app-0.50.1.css',
-  './assets/app-0.50.1.js',
+  './assets/app-0.50.2.css',
+  './assets/app-0.50.2.js',
   './src/logo.svg',
   './src/icon-192.png',
   './src/icon-512.png',

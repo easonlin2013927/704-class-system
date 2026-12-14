@@ -42,6 +42,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.50.1 >/dev/null 2>&1; then
-            gh release create v0.50.1 --target "$GITHUB_SHA" --title "v0.50.1 一鍵回報獨立錯誤頁相容性修正" --notes-file deploy/RELEASE.md 704-source.tar
+          if ! gh release view v0.50.2 >/dev/null 2>&1; then
+            gh release create v0.50.2 --target "$GITHUB_SHA" --title "v0.50.2 GitHub 回報連線相容性修正" --notes-file deploy/RELEASE.md 704-source.tar
           fi

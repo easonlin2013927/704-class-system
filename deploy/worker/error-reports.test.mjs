@@ -16,7 +16,7 @@ test('reports accept only allowlisted diagnostics and never publish caller text,
 });
 test('a report creates one fixed-repository issue and repeated submissions survive a new service instance',async()=>{
  const store=storage(),r=report();let calls=0;
- const fetchGitHub=async(url,opts)=>{calls++;assert.equal(url,'https://api.github.com/repos/easonlin2013927/704-class-system/issues');assert.equal(opts.method,'POST');assert.equal(opts.headers.Authorization,'Bearer '+token);assert.match(JSON.parse(opts.body).body,new RegExp(r.reportId));return Response.json(issue(r),{status:201});};
+ const fetchGitHub=async(url,opts)=>{calls++;assert.equal(url,'https://api.github.com/repos/easonlin2013927/704-class-system/issues');assert.equal(opts.method,'POST');assert.equal(opts.redirect,'manual','Pinned Worker runtime must not depend on the newer redirect:error compatibility flag');assert.equal(opts.headers.Authorization,'Bearer '+token);assert.match(JSON.parse(opts.body).body,new RegExp(r.reportId));return Response.json(issue(r),{status:201});};
  const first=await submitErrorReport(store,r,options(fetchGitHub));assert.equal(first.number,123);assert.equal(first.reused,false);
  const repeated=await submitErrorReport(store,r,options(fetchGitHub));assert.equal(repeated.reused,true);assert.equal(calls,1);
  await assert.rejects(submitErrorReport(store,{...r,errorCode:'SYS-WEB-004'},options(fetchGitHub)),e=>e.supportCode==='SYS-RPT-006');

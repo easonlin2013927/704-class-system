@@ -35,7 +35,7 @@ function issueResult(issue,reused=false){
 }
 async function githubFetch(fetchGitHub,url,options){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
- try{return await fetchGitHub(url,{...options,signal:controller.signal,redirect:'error'});}finally{clearTimeout(timer);}
+ try{return await fetchGitHub(url,{...options,signal:controller.signal,redirect:'manual'});}finally{clearTimeout(timer);}
 }
 export async function submitErrorReport(storage,report,{token,ipKey='unknown',fetchGitHub=fetch,now=Date.now()}={}){
  if(!token)throw failure('SYS-RPT-001',503);
