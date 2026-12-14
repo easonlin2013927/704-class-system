@@ -11,7 +11,7 @@ test('every released error code has a Wiki reference',()=>{
  for(const code of Object.keys(systemErrors))assert.ok(wiki.includes('`'+code+'`'),code);
 });
 test('gateway hides platform HTML, assigns diagnostic codes and returns standalone HTML only for navigation',async()=>{
- for(const [status,code] of [[502,'SYS-HOST-001'],[522,'SYS-HOST-002'],[525,'SYS-HOST-003']]){
+ for(const [status,code] of [[502,'SYS-HOST-009'],[522,'SYS-HOST-013'],[525,'SYS-HOST-016']]){
   const fetchUpstream=async()=>new Response('<h1>Cloudflare secret diagnostic</h1>',{status,headers:{'Content-Type':'text/html'}});
   const json=await proxyRequest(request(),{fetchUpstream});
   assert.equal(json.headers.get('Access-Control-Allow-Origin'),origin);
@@ -24,7 +24,7 @@ test('gateway hides platform HTML, assigns diagnostic codes and returns standalo
  }
 });
 test('gateway distinguishes malformed JSON, redirects and network failure; maintenance remains recognizable',async()=>{
- for(const [reply,code] of [[()=>new Response('{oops',{headers:{'Content-Type':'application/json'}}),'SYS-API-002'],[()=>new Response(null,{status:302}),'SYS-HOST-004'],[()=>{throw Error('secret hostname');},'SYS-HOST-001']]){
+ for(const [reply,code] of [[()=>new Response('{oops',{headers:{'Content-Type':'application/json'}}),'SYS-API-003'],[()=>new Response(null,{status:302}),'SYS-HOST-006'],[()=>{throw Error('secret hostname');},'SYS-HOST-005']]){
   const result=await proxyRequest(request(),{fetchUpstream:async()=>reply()});
   assert.equal((await result.json()).supportCode,code);
  }
@@ -42,12 +42,12 @@ test('frontend rejects HTML, invalid JSON and server failures without leaking ra
 });
 test('timeouts are coded and explicit caller cancellation stays cancellation',async()=>{
  const stalled=async(_url,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true}));
- await assert.rejects(fetchApiResponse('/api',{}, {fetchImpl:stalled,timeoutMs:10,report:false}),e=>e.supportCode==='SYS-NET-003');
+ await assert.rejects(fetchApiResponse('/api',{}, {fetchImpl:stalled,timeoutMs:10,report:false}),e=>e.supportCode==='SYS-NET-005');
  const controller=new AbortController();
  const pending=fetchApiResponse('/api',{signal:controller.signal},{fetchImpl:stalled,report:false});
  controller.abort();await assert.rejects(pending,e=>e.name==='AbortError'&&!e.supportCode);
  const bodyStall=async(_url,{signal})=>new Response(new ReadableStream({start(stream){signal.addEventListener('abort',()=>stream.error(new DOMException('Aborted','AbortError')),{once:true});}}),{headers:{'Content-Type':'application/json'}});
- await assert.rejects(fetchApiResponse('/api',{}, {fetchImpl:bodyStall,timeoutMs:10,report:false}),e=>e.supportCode==='SYS-NET-003');
+ await assert.rejects(fetchApiResponse('/api',{}, {fetchImpl:bodyStall,timeoutMs:10,report:false}),e=>e.supportCode==='SYS-NET-006');
 });
 test('all diagnostic cards have an icon, safe reference, time, code and wiki; document does not depend on remote assets',()=>{
  for(const code of Object.keys(systemErrors)){
@@ -61,6 +61,6 @@ test('all diagnostic cards have an icon, safe reference, time, code and wiki; do
 test('interrupted attachment streams and blobs produce a support code instead of a raw transport error',async()=>{
  const broken=()=>new Response(new ReadableStream({start(stream){stream.error(Error('raw transport diagnostic'));}}));
  const reader=systemReader(broken());
- await assert.rejects(reader.read(),e=>e.supportCode==='SYS-NET-002');reader.releaseLock();
- await assert.rejects(readSystemBlob(broken()),e=>e.supportCode==='SYS-NET-002');
+ await assert.rejects(reader.read(),e=>e.supportCode==='SYS-NET-008');reader.releaseLock();
+ await assert.rejects(readSystemBlob(broken()),e=>e.supportCode==='SYS-NET-007');
 });

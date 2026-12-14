@@ -36,3 +36,9 @@
 Worker 使用專案內 `src/system-errors.js` 共用代碼與獨立 HTML 模板，因此部署時須從完整儲存庫執行 Wrangler，不能再只複製 `proxy.mjs` 單檔到線上編輯器。API 呼叫取得 JSON，瀏覽器要求 HTML 時取得不依賴外部資產的錯誤卡片。正常附件保持串流，不將 HTML 錯誤頁當作附件回傳。
 
 完整代碼、排查方式與平台限制見 [GitHub Wiki](https://github.com/easonlin2013927/704-class-system/wiki/System-Error-Codes)。
+
+## v0.50.0 一鍵 GitHub Issue 回報
+
+部署會新增 SQLite Durable Object `ErrorReportStore` 與 `ERROR_REPORT_STORE` 綁定，保存去重與限額資料，並以每日 alarm 清理過期紀錄。`/public/error-reports` 由 Worker 自行處理，不轉送原 API。
+
+先將僅限本專案 Issues 寫入的 fine-grained token 設為 `GITHUB_REPORT_TOKEN` Secret，再從完整儲存庫部署。不要將權杖放入設定檔或前端。完整設定、限額、資料範圍及失敗狀態見[一鍵回報 Wiki](https://github.com/easonlin2013927/704-class-system/wiki/One-Click-Reports)。

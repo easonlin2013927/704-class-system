@@ -128,7 +128,7 @@ async function restoreSession(){
  sessionRestoreController=controller;
  const current=()=>sequence===sessionRestoreSequence&&role===activeRole;
  state.sessionRestore='checking';state.sessionRestoreError='';render();
- const timeout=setTimeout(()=>controller.abort(systemError('SYS-NET-003')),15000);
+ const timeout=setTimeout(()=>controller.abort(systemError('SYS-NET-009')),15000);
  try{
   const profile=await cloud.me(controller.signal);
   clearTimeout(timeout);

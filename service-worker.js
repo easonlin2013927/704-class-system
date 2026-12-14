@@ -1,9 +1,11 @@
-const APP_VERSION = '0.49.0';
+const APP_VERSION = '0.50.0';
 const CACHE_NAME = `704-class-system-${APP_VERSION}`;
 /* SYSTEM_FALLBACK_START */
-const SYSTEM_FALLBACK_HTML='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>系統暫時無法使用</title><h1>目前無法開啟系統</h1><p>錯誤代碼 SYS-WEB-003</p><button onclick="location.reload()">重新載入</button></html>';
+const SYSTEM_FALLBACK_HTML='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>系統暫時無法使用</title><h1>目前無法開啟系統</h1><p>錯誤代碼 SYS-WEB-009</p><button onclick="location.reload()">重新載入</button></html>';
+const SYSTEM_FALLBACK_HTTP_HTML=SYSTEM_FALLBACK_HTML.replace('SYS-WEB-009','SYS-WEB-008');
+const SYSTEM_FALLBACK_AUTH_HTML=SYSTEM_FALLBACK_HTML.replace('SYS-WEB-009','SYS-WEB-010');
 /* SYSTEM_FALLBACK_END */
-function systemFallback(){return new Response(SYSTEM_FALLBACK_HTML,{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});}
+function systemFallback(kind='network'){return new Response(kind==='http'?SYSTEM_FALLBACK_HTTP_HTML:kind==='auth'?SYSTEM_FALLBACK_AUTH_HTML:SYSTEM_FALLBACK_HTML,{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});}
 const APP_SHELL = [
   './',
   './index.html',
@@ -11,8 +13,8 @@ const APP_SHELL = [
   './teacher/',
   './assistant/',
   './admin/',
-  './assets/app-0.49.0.css',
-  './assets/app-0.49.0.js',
+  './assets/app-0.50.0.css',
+  './assets/app-0.50.0.js',
   './src/logo.svg',
   './src/icon-192.png',
   './src/icon-512.png',
@@ -45,7 +47,7 @@ self.addEventListener('fetch', event => {
   const actionUrl=new URL(request.url);
   // One-time email action pages must never fall back to the cached login shell.
   if(actionUrl.origin===self.location.origin&&/\/auth-action(?:\/|$)/.test(actionUrl.pathname)){
-    event.respondWith(fetch(request,{cache:'no-store'}).then(response=>response.ok?response:systemFallback()).catch(systemFallback));
+    event.respondWith(fetch(request,{cache:'no-store'}).then(response=>response.ok?response:systemFallback('auth')).catch(()=>systemFallback('auth')));
     return;
   }
 
@@ -56,7 +58,7 @@ self.addEventListener('fetch', event => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
     const network = fetch(request, { cache: 'no-store', signal: controller.signal }).then(async response => {
-      if(!response.ok)throw new Error('Shell unavailable');
+      if(!response.ok)throw Object.assign(new Error('Shell unavailable'),{code:'HTTP'});
       if (response.ok) {
         const cache = await caches.open(CACHE_NAME);
         await cache.put(entry, response.clone());
@@ -69,8 +71,8 @@ self.addEventListener('fetch', event => {
       if (cached) return cached;
       try {
         return await network;
-      } catch {
-        return await caches.match('./index.html', { ignoreSearch: true })||systemFallback();
+      } catch(error) {
+        return await caches.match('./index.html', { ignoreSearch: true })||systemFallback(error.code==='HTTP'?'http':'network');
       }
     })());
     return;

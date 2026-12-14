@@ -1,4 +1,5 @@
 import {errorCard,errorSvg,systemErrors} from './system-errors.js';
+import {bindErrorReport} from './error-report-client.js';
 const CHECK_INTERVAL_MS = 30000;
 const CHECK_TIMEOUT_MS = 4000;
 const INITIAL_CHECK_DELAY_MS = 1800;
@@ -16,7 +17,8 @@ function createOfflineScreen(version) {
   screen.setAttribute('aria-live', 'assertive');
   screen.setAttribute('aria-labelledby','offline-title');
   screen.addEventListener('cancel',event=>event.preventDefault());
-  screen.innerHTML = errorCard('SYS-NET-001',{version}).replaceAll('system-error-retry-status','offline-status-text').replaceAll('system-error-retry','offline-retry').replaceAll('system-error-title','offline-title');
+  screen.innerHTML = errorCard('SYS-NET-001',{version}).replaceAll('system-error-retry-status','offline-status-text').replaceAll('system-error-retry','offline-retry').replaceAll('system-error-title','offline-title').replaceAll('id="system-error-report','id="offline-report');
+  screen.errorReporting=bindErrorReport(screen);
   document.body.append(screen);
   return screen;
 }
@@ -38,7 +40,7 @@ function applyConnectivityState(online, screen,code='SYS-NET-001') {
     screen.querySelector('.maintenance-description').textContent=item.message;
     screen.querySelector('.maintenance-icon').innerHTML=errorSvg(item.icon);
     screen.querySelector('.system-error-details strong').textContent=code;
-    if(!wasOffline){screen.querySelector('time').textContent=new Date().toISOString();screen.querySelector('#offline-retry').focus();}
+    if(!wasOffline){const time=new Date().toISOString();screen.querySelector('time').textContent=time;screen.errorReporting?.reset({code,time});screen.querySelector('#offline-retry').focus();}
   }
 }
 
@@ -67,16 +69,16 @@ async function probeConnection(screen) {
       credentials: 'omit',
       signal: controller.signal,
     });
-    if (!response.ok) throw new Error('Connectivity check failed');
+    if (!response.ok) throw Object.assign(new Error('Connectivity check failed'),{supportCode:'SYS-NET-010'});
     if (currentCheck === checkSequence) {
       const needsRecoveryReload = document.body.classList.contains('is-offline') && !hasConfirmedOnline;
       hasConfirmedOnline = true;
       if (needsRecoveryReload) location.reload();
       else applyConnectivityState(true, screen);
     }
-  } catch {
+  } catch(error) {
     if (currentCheck === checkSequence) {
-      applyConnectivityState(false, screen,navigator.onLine?'SYS-NET-004':'SYS-NET-001');
+      applyConnectivityState(false, screen,!navigator.onLine?'SYS-NET-001':error.supportCode||(controller.signal.aborted?'SYS-NET-012':'SYS-NET-011'));
       status.textContent = '仍然無法連線，系統會自動繼續嘗試。';
     }
   } finally {

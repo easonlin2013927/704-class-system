@@ -58,5 +58,5 @@ test('boot guard covers first-party asset/runtime faults while leaving provider 
  handlers.error({target:{tagName:'SCRIPT',src:'https://school.example/assets/app.js'}});
  handlers.error({error:Error('secret'),filename:'https://school.example/assets/app.js'});
  handlers.unhandledrejection({reason:Error('secret')});
- assert.deepEqual(codes,['SYS-WEB-002','SYS-WEB-001','SYS-WEB-001']);
+ assert.deepEqual(codes,['SYS-WEB-004','SYS-WEB-007','SYS-WEB-006']);
 });

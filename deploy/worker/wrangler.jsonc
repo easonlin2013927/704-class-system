@@ -3,5 +3,7 @@
   "main": "proxy.mjs",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
-  "observability": { "enabled": false }
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "ERROR_REPORT_STORE", "class_name": "ErrorReportStore" }] },
+  "migrations": [{ "tag": "error-reports-v1", "new_sqlite_classes": ["ErrorReportStore"] }]
 }

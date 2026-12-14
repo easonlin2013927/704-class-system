@@ -1,10 +1,11 @@
 import {config} from './config.js?v=0.27.1';
+import {bindErrorReport} from './error-report-client.js';
 import {fetchApiResponse} from './api-response.js';
 import {errorCard,errorPageStyle,systemErrors,systemError} from './system-errors.js';
 
 export function initSystemFailureGuard({version='',probe=async()=>{
  const {response,data}=await fetchApiResponse(config.url.replace(/\/$/,'')+'/health',{credentials:'include',cache:'no-store'},{report:false});
- if(!response.ok||data.status!=='ok')throw systemError('SYS-API-002');
+ if(!response.ok||data.status!=='ok')throw systemError('SYS-API-005');
 }}={}){
  // An early boot failure already provides a reload-only fallback.
  if(document.getElementById?.('system-error-screen'))return {show(){}};
@@ -24,6 +25,7 @@ export function initSystemFailureGuard({version='',probe=async()=>{
    const app=document.querySelector('#app');if(app){app.inert=true;app.setAttribute('aria-hidden','true');}
   }
   screen.innerHTML=errorCard(error.supportCode,{requestId:error.requestId,version});
+  bindErrorReport(screen);
   if(!screen.open)screen.showModal?.();
   screen.querySelector('#system-error-retry').addEventListener('click',retry);
   screen.querySelector('#system-error-retry').focus();

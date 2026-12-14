@@ -12,7 +12,7 @@
 
 錯誤代碼代表「觀察到的故障類別」，不是根因的保證。例如瀏覽器無法區分 DNS、CORS、校內防火牆或 Worker 完全中斷時，會統一顯示 `SYS-NET-002`。參考編號由 Worker 每次請求產生，用來識別那一次回應；沒有經過 Worker 的錯誤可能沒有編號。編號本身不表示已建立工單或保存完整伺服器日誌。
 
-## 代碼表
+## v0.49.0 舊版與共用代碼
 
 | 錯誤代碼 | 偵測情況 | 維護人員優先檢查 |
 | --- | --- | --- |
@@ -51,3 +51,67 @@
 無法保證所有狀況都隱藏平台頁面：首次造訪且 HTML 尚未下載、瀏覽器憑證／DNS 錯誤、GitHub Pages 整體中斷，以及請求在 Worker 執行前就被平台拒絕時，程式可能根本沒有執行機會。已載入的網站仍能攔截 API 失敗；已安裝且有快取的 PWA 可使用快取或內建備援頁。直接開啟原始上游網域，也不會經過此 Worker 的保護。
 
 官方限制參考：[Cloudflare Workers 錯誤與例外](https://developers.cloudflare.com/workers/observability/errors/)、[Workers 配額](https://developers.cloudflare.com/workers/platform/limits/)。
+
+## v0.50.0 細分代碼
+
+完整目錄共 67 種。上述舊版代碼保留相容，新版優先使用下列可直接觀察到的分類。狀態碼只能說明回應類型，不能取代主機根因調查。
+
+| 錯誤代碼 | 畫面標題 | 明確偵測條件 |
+| --- | --- | --- |
+| `SYS-REQ-002` | 目前無法接受此連線來源 | Worker 拒絕 Origin |
+| `SYS-REQ-003` | 找不到這個系統功能 | Worker 路徑不在白名單 |
+| `SYS-REQ-004` | 系統操作方式不相容 | Worker 拒絕 HTTP 方法 |
+| `SYS-REQ-005` | 這次傳送的內容過大 | Worker 讀取請求內容超過 4 MiB |
+| `SYS-EDGE-001` | 系統連線暫時受到限制 | API 收到非 JSON 的 HTTP 403 回應；不等於一般權限不足 JSON 提示 |
+| `SYS-EDGE-002` | 系統連線過於頻繁 | API 收到非 JSON 的 HTTP 429 回應 |
+| `SYS-HOST-005` | 暫時無法建立主機連線 | Worker fetch 上游連線失敗且未取得回應 |
+| `SYS-HOST-006` | 系統主機回應了其他網址 | 上游回傳 HTTP 3xx 重新導向 |
+| `SYS-HOST-007` | 系統回傳了非預期的網頁 | API 或附件收到非預期的 HTML |
+| `SYS-HOST-008` | 系統回應的資料類型異常 | 上游 API Content-Type 不是 JSON |
+| `SYS-HOST-009` | 系統閘道暫時異常 | 上游 HTTP 502 |
+| `SYS-HOST-010` | 系統服務暫時不可用 | 上游 HTTP 503，排除 SYSTEM_MAINTENANCE |
+| `SYS-HOST-011` | 系統主機回應無法辨識 | 上游 HTTP 520 |
+| `SYS-HOST-012` | 系統主機拒絕了連線 | 上游 HTTP 521 |
+| `SYS-HOST-013` | 連接系統主機逾時 | 上游 HTTP 522 |
+| `SYS-HOST-014` | 目前找不到系統主機 | 上游 HTTP 523 |
+| `SYS-HOST-015` | 系統主機處理時間過長 | 上游 HTTP 524 |
+| `SYS-HOST-016` | 系統安全連線建立失敗 | 上游 HTTP 525 |
+| `SYS-HOST-017` | 系統主機憑證異常 | 上游 HTTP 526 |
+| `SYS-HOST-018` | 系統主機傳輸異常 | 上游 HTTP 527 |
+| `SYS-HOST-019` | 系統上游服務暫時異常 | 上游 HTTP 530；單憑此狀態無法確定 Tunnel、DNS 或其他上游根因 |
+| `SYS-HOST-020` | 系統主機等待逾時 | Worker 自己的 15 秒上游等待時間到期 |
+| `SYS-HOST-021` | 系統閘道等待逾時 | 上游 HTTP 504 |
+| `SYS-API-003` | 系統資料無法解析 | JSON 語法無法解析 |
+| `SYS-API-004` | 系統資料結構異常 | JSON 是 null 或非物件／陣列的原始值 |
+| `SYS-API-005` | 系統健康檢查異常 | 重新檢查時 /health 沒有回傳 status: ok |
+| `SYS-API-006` | 系統內部處理發生錯誤 | 上游 HTTP 500；不能直接判定是資料庫或硬碟問題 |
+| `SYS-API-007` | 系統功能尚無法使用 | 上游 HTTP 501 |
+| `SYS-API-008` | 系統儲存資源不足 | 上游 HTTP 507；只代表主機回報儲存資源不足 |
+| `SYS-NET-005` | 等待系統連線逾時 | 前端 20 秒內尚未取得 HTTP 回應標頭 |
+| `SYS-NET-006` | 系統資料接收逾時 | 前端已取得回應標頭，但 20 秒期限內未接收完成 JSON |
+| `SYS-NET-007` | 附件下載中斷 | 附件 blob() 接收失敗 |
+| `SYS-NET-008` | 附件串流接收中斷 | 附件串流 reader.read() 失敗 |
+| `SYS-NET-009` | 確認登入狀態逾時 | 登入恢復等待超過 15 秒 |
+| `SYS-NET-010` | 系統網站回報異常 | 網站 HEAD 探測收到非成功 HTTP 狀態 |
+| `SYS-NET-011` | 網站連線檢查失敗 | 網站 HEAD 探測發生傳輸失敗，且裝置仍顯示在線 |
+| `SYS-NET-012` | 網站連線檢查逾時 | 網站 HEAD 探測超過 4 秒 |
+| `SYS-WEB-004` | 系統程式檔載入失敗 | 同源 SCRIPT 載入失敗 |
+| `SYS-WEB-005` | 系統樣式檔載入失敗 | 同源樣式 LINK 載入失敗 |
+| `SYS-WEB-006` | 系統背景處理發生異常 | 未處理的 Promise rejection |
+| `SYS-WEB-007` | 系統畫面執行異常 | 同源前端程式例外 |
+| `SYS-WEB-008` | 系統頁面回應異常 | Service Worker 無快取且頁面回傳 HTTP 錯誤 |
+| `SYS-WEB-009` | 系統頁面連線失敗 | Service Worker 無快取且頁面連線失敗或逾時 |
+| `SYS-WEB-010` | 郵件操作頁面暫時無法開啟 | 郵件操作頁面 HTTP／連線失敗，不使用登入快取 |
+| `SYS-WEB-011` | 找不到這個系統頁面 | GitHub Pages 自訂 404 |
+| `SYS-RPT-001` | 問題回報尚未完成設定 | 缺少 GITHUB_REPORT_TOKEN 或回報儲存綁定 |
+| `SYS-RPT-002` | 問題回報權限異常 | GitHub 回報權杖過期、權限或儲存庫存取失敗 |
+| `SYS-RPT-003` | 問題回報次數已達上限 | GitHub 或本站回報限額已達上限 |
+| `SYS-RPT-004` | GitHub 暫時無法處理回報 | GitHub 明確拒絕或無法處理回報 |
+| `SYS-RPT-005` | 問題回報連線中斷 | 使用者離線、回報連線中斷或回應無法確認 |
+| `SYS-RPT-006` | 問題回報資料無法辨識 | 來源、方法或診斷資料驗證失敗 |
+| `SYS-RPT-007` | 問題回報服務暫時異常 | 回報服務／瀏覽器回報功能發生內部異常 |
+| `SYS-RPT-008` | 正在確認問題回報結果 | 建立 Issue 的回應遺失或不確定；查詢確認中，不盲目重送建立 |
+
+## 一鍵回報
+
+錯誤卡片上的「回報問題」會自動建立 GitHub Issue，不需使用者登入 GitHub或填寫表單。回報內容、去重、限額及設定方式見[一鍵問題回報](https://github.com/easonlin2013927/704-class-system/wiki/One-Click-Reports)。
