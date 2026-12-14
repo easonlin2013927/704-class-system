@@ -1,6 +1,8 @@
 param([Parameter(Mandatory = $true)][string]$ResticExe)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$originalInputEncoding = [Console]::InputEncoding
+[Console]::InputEncoding = New-Object Text.UTF8Encoding($true)
 . (Join-Path $PSScriptRoot '..\deploy\backup\Common.ps1')
 foreach ($file in Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '..\deploy\backup') -Filter '*.ps1') {
     $parseTokens = $null; $parseErrors = $null
@@ -46,4 +48,4 @@ try {
         Get-FileHash -LiteralPath (Join-Path $work 'snapshot.tar') -Algorithm SHA256 | Select-Object Hash | Format-Table | Out-Host
     }
     throw
-} finally { Remove-704WorkDirectory $work }
+} finally { [Console]::InputEncoding = $originalInputEncoding; Remove-704WorkDirectory $work }

@@ -21,7 +21,11 @@ function Invoke-704Process {
     $process.StartInfo = $info
     $stream = $null
     try {
-        [void]$process.Start()
+        # .NET Framework inherits Console.InputEncoding for stdin. A BOM-enabled
+        # CI console otherwise adds three bytes to binary archives on close.
+        $inputEncoding = [Console]::InputEncoding
+        try { [Console]::InputEncoding = New-Object Text.UTF8Encoding($false); [void]$process.Start() }
+        finally { [Console]::InputEncoding = $inputEncoding }
         $errors = $process.StandardError.ReadToEndAsync()
         $textOutput = $null
         if (-not $OutputFile) { $textOutput = $process.StandardOutput.ReadToEndAsync() }
