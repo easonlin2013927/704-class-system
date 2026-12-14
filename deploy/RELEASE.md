@@ -1,12 +1,8 @@
-# v0.50.0 細分錯誤代碼與一鍵問題回報
+# v0.50.1 一鍵回報獨立錯誤頁相容性修正
 
-錯誤目錄由 14 種擴充為 67 種，依實際觀察到的 HTTP 狀態、傳輸階段、主機逾時、檔案類型及前端例外細分；舊版代碼仍保留相容。
+修正 Worker 打包保留函式名稱時，獨立錯誤頁內嵌回報程式依賴外部輔助函式，造成按鈕無法執行的問題。獨立腳本改由打包前的標準來源產生，加入保留名稱及壓縮打包後的實際回報測試。
 
-故障卡片新增「回報問題」，按一次由 Worker 建立 GitHub Issue，不需使用者登入 GitHub 或填表。自動附上代碼、UTC 時間、版本、入口及可取得的參考編號；不附上帳號、密碼、驗證碼、權杖、表單內容、完整網址或 IP。
-
-SQLite Durable Object 負責跨請求去重及限額，已建立但回應遺失時查詢 GitHub 確認，不盲目重建。未確認、離線、權限失效或限額不足會顯示明確狀態，不宣稱成功。每日排程清理舊紀錄。
-
-更新前端、Service Worker 與 Cloudflare Worker；原 API 與資料庫不需更新。維護人員須設定專案限定 Issues 寫入權杖於 GITHUB_REPORT_TOKEN Secret。
+保留 v0.50.0 的 67 種錯誤代碼、一鍵 GitHub Issue、診斷資料白名單、持久去重、限流及清理。使用者不需登入 GitHub 或填表；API 主機與資料庫不需更新。已設定的 Worker Secret 與 Durable Object 保留。
 
 固定入口 https://easonlin2013927.github.io/704-class-system/
 錯誤代碼 https://github.com/easonlin2013927/704-class-system/wiki/System-Error-Codes

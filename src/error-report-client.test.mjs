@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 import {bindErrorReport} from './error-report-client.js';
 import {errorDocument} from './system-errors.js';
+import {build} from 'esbuild';
+import {fileURLToPath} from 'node:url';
+import {ERROR_REPORT_SCRIPT} from './generated-error-report-script.js';
 const issueUrl='https://github.com/easonlin2013927/704-class-system/issues/123';
+test('standalone report script matches the canonical handler before bundling',()=>{
+ assert.equal(ERROR_REPORT_SCRIPT,bindErrorReport.toString().replace(/\r\n/g,'\n'));
+});
 function fixture(fetchImpl){
  const button={dataset:{errorCode:'SYS-HOST-012',errorTime:new Date().toISOString(),appVersion:'0.50.0',requestId:crypto.randomUUID()},addEventListener(){}};
  const status={textContent:'',links:[],append(link){this.links.push(link);}};
@@ -33,7 +39,9 @@ test('the standalone Worker and fallback page reporting script works without imp
  let submit,payload;const button={dataset:{errorCode:'SYS-HOST-012',errorTime:new Date().toISOString(),appVersion:'0.50.0'},addEventListener:(_name,handler)=>submit=handler};
  const status={textContent:'',append(){}},time={textContent:''},retry={};
  const doc={querySelector:selector=>selector==='time'?time:selector==='.error-report-button'?button:status,getElementById:()=>retry,createElement:()=>({})};
- const html=errorDocument('SYS-HOST-012'),script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+ const compiled=await build({stdin:{contents:"import {errorDocument} from './src/system-errors.js';globalThis.renderDocument=errorDocument;",resolveDir:fileURLToPath(new URL('../',import.meta.url)),loader:'js'},bundle:true,format:'iife',keepNames:true,minify:true,write:false,target:'es2022'});
+ const compiledScope={};runInNewContext(compiled.outputFiles[0].text,compiledScope);
+ const html=compiledScope.renderDocument('SYS-HOST-012'),script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
  runInNewContext(script,{document:doc,location:{pathname:'/health'},navigator:{onLine:true},crypto,AbortController,setTimeout,clearTimeout,fetch:async(_url,options)=>{payload=JSON.parse(options.body);return Response.json({issueUrl,number:123});}});
  await submit();assert.equal(payload.errorCode,'SYS-HOST-012');assert.equal(payload.portal,'unknown');assert.equal(button.textContent,'已回報');
 });

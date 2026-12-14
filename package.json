@@ -1,11 +1,12 @@
 {
   "name": "campus-bulletin",
   "private": true,
-  "version": "0.50.0",
+  "version": "0.50.1",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check": "node --check src/main.js"
+    "check": "node --check src/main.js",
+    "generate:report-script": "node scripts/generate-error-report-script.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.0",

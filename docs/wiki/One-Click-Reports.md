@@ -46,3 +46,7 @@ npx.cmd wrangler secret put GITHUB_REPORT_TOKEN --config deploy/worker/wrangler.
 權杖僅保存在 Worker Secret，不得放入前端、Git、Wiki 或 Issue。權杖到期時以相同 Secret 名稱更新；權限失效會顯示 `SYS-RPT-002`，缺少 Secret 或儲存綁定則顯示 `SYS-RPT-001`。
 
 相關文件：[完整錯誤代碼](System-Error-Codes) · [GitHub 建立 Issue API](https://docs.github.com/en/rest/issues/issues#create-an-issue) · [Cloudflare Durable Objects](https://developers.cloudflare.com/durable-objects/)
+
+## v0.50.1 相容性修正
+
+獨立 Worker 錯誤頁與備援頁改使用打包前產生的回報腳本，避免 Worker 打包器加入的外部函式使按鈕失效。既有權杖、去重紀錄與限額保留，不需重新設定。

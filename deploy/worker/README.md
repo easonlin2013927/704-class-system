@@ -42,3 +42,5 @@ Worker 使用專案內 `src/system-errors.js` 共用代碼與獨立 HTML 模板�
 部署會新增 SQLite Durable Object `ErrorReportStore` 與 `ERROR_REPORT_STORE` 綁定，保存去重與限額資料，並以每日 alarm 清理過期紀錄。`/public/error-reports` 由 Worker 自行處理，不轉送原 API。
 
 先將僅限本專案 Issues 寫入的 fine-grained token 設為 `GITHUB_REPORT_TOKEN` Secret，再從完整儲存庫部署。不要將權杖放入設定檔或前端。完整設定、限額、資料範圍及失敗狀態見[一鍵回報 Wiki](https://github.com/easonlin2013927/704-class-system/wiki/One-Click-Reports)。
+
+若修改 `src/error-report-client.js`，請執行 `npm run generate:report-script` 更新已提交的獨立腳本來源；CI 會核對來源一致性，並檢查 Worker 壓縮與保留函式名稱後的獨立頁回報功能。
