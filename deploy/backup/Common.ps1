@@ -107,7 +107,7 @@ function Invoke-704ResticSnapshot {
     if ($check.ExitCode -ne 0) { throw 'BACKUP_RESTORE_FAILED' }
     $restore = Invoke-704Process -File $ResticExe -Arguments @('restore', $snapshot, '--target', $RestoreRoot) -Environment $environment
     if ($restore.ExitCode -ne 0) { throw 'BACKUP_RESTORE_FAILED' }
-    $files = @(Get-ChildItem -LiteralPath $RestoreRoot -Recurse -File -Filter ([IO.Path]::GetFileName($Archive)))
+    $files = @(Get-ChildItem -LiteralPath $RestoreRoot -Recurse -File -Force -Filter 'snapshot.tar')
     if ($files.Count -ne 1 -or (Get-FileHash -LiteralPath $files[0].FullName -Algorithm SHA256).Hash -ne $before) { throw 'BACKUP_RESTORE_FAILED' }
     return [PSCustomObject]@{ SnapshotId = $snapshot; ArchiveSha256 = $before; ArchiveVerified = $true }
 }

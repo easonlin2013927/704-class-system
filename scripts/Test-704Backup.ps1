@@ -37,4 +37,13 @@ try {
     try { Remove-704WorkDirectory (Join-Path $env:WINDIR 'System32') } catch { $rejected = $true }
     if (-not $rejected) { throw 'BACKUP_UNSAFE_CLEANUP_ACCEPTED' }
     Write-Output 'BACKUP_WINDOWS_CRYPTO_RESTORE_OK'
+} catch {
+    # Synthetic fixtures only: report metadata needed to diagnose runner differences.
+    $restorePath = Join-Path $work 'restore'
+    if (Test-Path -LiteralPath $restorePath) {
+        Get-ChildItem -LiteralPath $restorePath -Recurse -Force | Select-Object Name, Length, Attributes | Format-Table | Out-Host
+        Get-ChildItem -LiteralPath $restorePath -Recurse -Force -File | Get-FileHash -Algorithm SHA256 | Select-Object Hash | Format-Table | Out-Host
+        Get-FileHash -LiteralPath (Join-Path $work 'snapshot.tar') -Algorithm SHA256 | Select-Object Hash | Format-Table | Out-Host
+    }
+    throw
 } finally { Remove-704WorkDirectory $work }
