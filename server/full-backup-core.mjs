@@ -20,9 +20,14 @@ export async function catalog(client){
  const constraints=(await client.query(`select c.relname as name,con.conname as constraint,con.contype as kind,p.relname as parent,pg_get_constraintdef(con.oid) as definition from pg_constraint con join pg_class c on c.oid=con.conrelid join pg_namespace n on n.oid=c.relnamespace left join pg_class p on p.oid=con.confrelid where n.nspname='public' order by c.relname,con.conname`)).rows;
  const names=[...new Set(columns.map(row=>row.name))];
  if(!names.includes('accounts704')||names.some(name=>!/^([a-z][a-z0-9_]*704|school_[a-z0-9_]+|broadcast_[a-z0-9_]+)$/.test(name)))fail('資料庫含有不支援的資料表，請聯絡維護人員');
+ // Accounts may point to a mailbox which in turn belongs to that account.
+ // Insert this nullable pointer last while leaving every foreign key enabled.
+ const mailboxEdge=c=>c.kind==='f'&&c.name==='accounts704'&&c.parent==='school_mailboxes'&&c.definition.startsWith('FOREIGN KEY (must_change_email)');
+ const deferMailbox=constraints.some(mailboxEdge);
+ if(deferMailbox&&columns.find(c=>c.name==='accounts704'&&c.column==='must_change_email')?.required)fail('帳號信箱關聯不符合安全還原格式');
  const pending=new Set(names),order=[];
- while(pending.size){const ready=[...pending].filter(name=>!constraints.some(c=>c.kind==='f'&&c.name===name&&c.parent!==name&&pending.has(c.parent)));if(!ready.length)fail('目前資料表有循環關聯，不能安全還原');for(const name of ready){order.push(name);pending.delete(name);}}
- return {columns,constraints,names,order,fingerprint:createHash('sha256').update(JSON.stringify({columns,constraints})).digest('hex')};
+ while(pending.size){const ready=[...pending].filter(name=>!constraints.some(c=>c.kind==='f'&&!mailboxEdge(c)&&c.name===name&&c.parent!==name&&pending.has(c.parent)));if(!ready.length)fail('目前資料表有循環關聯，不能安全還原');for(const name of ready){order.push(name);pending.delete(name);}}
+ return {columns,constraints,names,order,deferMailbox,fingerprint:createHash('sha256').update(JSON.stringify({columns,constraints})).digest('hex')};
 }
 export async function enoughSpace(directory,bytes){const fs=await statfs(directory);if(Number(fs.bavail)*Number(fs.bsize)<bytes+256*1024**2)fail('磁碟空間不足，請先清出空間再備份或還原');}
 export async function exportSnapshot({db,root,destination,password,workRoot,version}){
@@ -98,11 +103,16 @@ export async function importSnapshot({client,manifest,directory,fileMap=new Map(
  const byName=new Map(manifest.tables.map(t=>[t.name,t]));
  for(const name of schema.order){
   const fields=schema.columns.filter(c=>c.name===name&&!c.generated).map(c=>quote(c.column));const expected=byName.get(name);let count=0,batch=[],size=0;
-  const insert=async()=>{if(!batch.length)return;await client.query('insert into public.'+quote(name)+' ('+fields.join(',')+') overriding system value select '+fields.join(',')+' from jsonb_populate_recordset(null::public.'+quote(name)+',$1::jsonb)',['['+batch.join(',')+']']);batch=[];size=0;};
+  const selected=fields.map(field=>schema.deferMailbox&&name==='accounts704'&&field==='"must_change_email"'?'null::uuid as "must_change_email"':field);
+  const insert=async()=>{if(!batch.length)return;await client.query('insert into public.'+quote(name)+' ('+fields.join(',')+') overriding system value select '+selected.join(',')+' from jsonb_populate_recordset(null::public.'+quote(name)+',$1::jsonb)',['['+batch.join(',')+']']);batch=[];size=0;};
   for await(const line of jsonLines(join(directory,'tables',name+'.jsonl'))){
    if(!line||Buffer.byteLength(line)>32*1024**2)fail('備份資料列超過限制');if(ephemeral.has(name))fail('備份不應包含登入權杖或待寄佇列');
    batch.push(line);size+=Buffer.byteLength(line);count++;if(size>=512*1024||batch.length>=100)await insert();
   }await insert();if(count!==expected.rows)fail('備份資料筆數不符');
+ }
+ if(schema.deferMailbox){
+  let batch=[],size=0;const apply=async()=>{if(!batch.length)return;await client.query('update accounts704 a set must_change_email=b.must_change_email from jsonb_populate_recordset(null::accounts704,$1::jsonb) b where a.id=b.id',['['+batch.join(',')+']']);batch=[];size=0;};
+  for await(const line of jsonLines(join(directory,'tables','accounts704.jsonl'))){batch.push(line);size+=Buffer.byteLength(line);if(batch.length>=100||size>=512*1024)await apply();}await apply();
  }
  if(!(await client.query("select 1 from accounts704 where role='admin' and not disabled limit 1")).rowCount)fail('備份沒有可用的管理員，不能還原');
  for(const table of ['school_attachments','school_message_attachments','school_profile_files']){

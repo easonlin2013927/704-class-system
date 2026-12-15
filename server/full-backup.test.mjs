@@ -16,6 +16,8 @@ test('encrypted full backup restores accounts, exact bigint data and binary file
   await (native?db.query.bind(db):engine.exec.bind(engine))(`create table accounts704(id uuid primary key,role text not null,disabled boolean not null default false,password_hash text not null,name text not null);
    create table announcements704(id uuid primary key,author_id uuid references accounts704(id),title text not null);
    create table sessions704(id uuid primary key,account_id uuid references accounts704(id));
+   create table school_mailboxes(id uuid primary key,account_id uuid references accounts704(id));
+   alter table accounts704 add column must_change_email uuid references school_mailboxes(id);
    create table school_attachments(id uuid primary key,announcement_id uuid references announcements704(id),storage_key text);
    create table school_notifications(id bigint generated always as identity primary key,account_id uuid references accounts704(id),title text);
    create table system_backups704(id uuid primary key,file_name text,created_by uuid references accounts704(id));
@@ -23,7 +25,8 @@ test('encrypted full backup restores accounts, exact bigint data and binary file
    insert into system_maintenance704 values(1,false,now());
    create function school_test_notify() returns trigger language plpgsql as $$ begin insert into school_notifications(account_id,title) values(new.author_id,new.title);return new;end $$;
    create trigger school_test_notify after insert on announcements704 for each row execute function school_test_notify();`);
-  await db.query('insert into accounts704 values($1,$2,false,$3,$4),($5,$6,false,$7,$8)',[admin,'admin','fixture-hash','管理員',student,'student','fixture-hash','學生 🐈']);
+  await db.query('insert into accounts704(id,role,disabled,password_hash,name) values($1,$2,false,$3,$4),($5,$6,false,$7,$8)',[admin,'admin','fixture-hash','管理員',student,'student','fixture-hash','學生 🐈']);
+  const mailbox=randomUUID();await db.query('insert into school_mailboxes values($1,$2)',[mailbox,admin]);await db.query('update accounts704 set must_change_email=$1 where id=$2',[mailbox,admin]);
   await db.query('insert into announcements704 values($1,$2,$3)',[post,admin,"完整公告 ' ; select 1 🐈"]);
   await db.query('insert into sessions704 values($1,$2)',[randomUUID(),admin]);
   await db.query('insert into school_attachments values($1,$2,$3)',[randomUUID(),post,key]);
@@ -35,10 +38,11 @@ test('encrypted full backup restores accounts, exact bigint data and binary file
   const damaged=Buffer.from(await readFile(archive));damaged[damaged.length-1]^=1;await writeFile(join(work,'damaged'),damaged);await assert.rejects(unpackSnapshot({archive:join(work,'damaged'),password,directory:join(work,'damaged-out')}),/密碼錯誤/);
   const directory=join(work,'unpacked');const decoded=await unpackSnapshot({archive,password,directory});assert.deepEqual(await readFile(join(directory,'files',key)),binary);
   const client=await db.connect();
-  await client.query('insert into accounts704 values($1,$2,false,$3,$4)',[randomUUID(),'student','fixture-hash','備份後新增']);
+  await client.query('insert into accounts704(id,role,disabled,password_hash,name) values($1,$2,false,$3,$4)',[randomUUID(),'student','fixture-hash','備份後新增']);
   await client.query('begin');await importSnapshot({client,manifest:decoded,directory,dryRun:true});await client.query('rollback');assert.equal((await client.query('select count(*)::int as n from accounts704')).rows[0].n,3);
   const files=await copyRestoredFiles({root,directory,manifest:decoded});assert.notEqual(files.get(key),key);await client.query('begin');await importSnapshot({client,manifest:decoded,directory,fileMap:files});await client.query('commit');
   assert.equal((await client.query('select count(*)::int as n from accounts704')).rows[0].n,2);assert.equal((await client.query('select count(*)::int as n from sessions704')).rows[0].n,0);
+  assert.equal((await client.query('select must_change_email from accounts704 where id=$1',[admin])).rows[0].must_change_email,mailbox);
   assert.equal((await client.query('select count(*)::int as n from school_notifications')).rows[0].n,2);assert.equal((await client.query('select enabled from system_maintenance704')).rows[0].enabled,true);
   assert.deepEqual(await readFile(join(root,files.get(key))),binary);assert.deepEqual(await readFile(join(root,key)),binary);
   const next=(await client.query("insert into school_notifications(account_id,title) values($1,'新通知') returning id::text",[admin])).rows[0].id;assert.equal(next,'9007199254740995');
