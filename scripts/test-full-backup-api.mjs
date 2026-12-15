@@ -39,5 +39,6 @@ try{
  assert.equal((await db.query('select display_name from accounts704 where id=$1',[admin])).rows[0].display_name,'備份管理員');assert.equal((await db.query('select count(*)::int as n from sessions704')).rows[0].n,0);
  const restoredKey=(await db.query('select storage_key from school_profile_files where id=$1',[fileId])).rows[0].storage_key;assert.notEqual(restoredKey,fileKey);assert.deepEqual(await readFile(join(root,restoredKey)),bytes);
  assert.equal((await db.query('select enabled from system_maintenance704 where id=1')).rows[0].enabled,true);assert.equal((await db.query("select count(*)::int as n from school_mail_queue where status='pending'")).rows[0].n,0);
+ assert.equal((await db.query('select external_enabled from school_notification_gate where id=1')).rows[0].external_enabled,false);
  assert.equal((await call('/me',{token:session})).response.status,401);console.log('FULL_BACKUP_API_ENCRYPT_DOWNLOAD_UPLOAD_VALIDATE_RESTORE_OK');
 }catch(error){console.error(logs);throw error;}finally{if(child){child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)resolve();else child.once('exit',resolve);});}await db.end();await rm(work,{recursive:true,force:true});}

@@ -126,6 +126,7 @@ export async function importSnapshot({client,manifest,directory,fileMap=new Map(
  if(schema.names.includes('school_chat_notices'))await client.query('update school_chat_notices set handled=true');
  if(schema.names.includes('school_mail_addresses'))await client.query('update school_mail_addresses set code_hash=null,code_expires=null');
  if(schema.names.includes('system_maintenance704'))await client.query('update system_maintenance704 set enabled=true,updated_at=now() where id=1');
+ if(schema.names.includes('school_notification_gate'))await client.query('update school_notification_gate set external_enabled=false,updated_at=now(),updated_by=null where id=1');
  for(const name of schema.names)await client.query('alter table public.'+quote(name)+' enable trigger user');
  for(const column of schema.columns.filter(c=>c.identity)){
   const seq=(await client.query('select pg_get_serial_sequence($1,$2) as name',['public.'+quote(column.name),column.column])).rows[0].name;

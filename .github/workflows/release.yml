@@ -77,6 +77,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.52.1 >/dev/null 2>&1; then
-            gh release create v0.52.1 --target "$GITHUB_SHA" --title "v0.52.1 完整備份下載與上傳還原" --notes-file deploy/RELEASE.md 704-source.tar
+          if ! gh release view v0.52.2 >/dev/null 2>&1; then
+            gh release create v0.52.2 --target "$GITHUB_SHA" --title "v0.52.2 完整備份下載與上傳還原" --notes-file deploy/RELEASE.md 704-source.tar
           fi
