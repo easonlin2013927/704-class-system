@@ -10,7 +10,7 @@ if(process.env.GITHUB_ACTIONS!=='true')throw Error('Run this destructive synthet
 const work=await mkdtemp(join(tmpdir(),'704-api-recovery-')),root=join(work,'uploads');await mkdir(root);
 const config={host:'127.0.0.1',port:5432,user:'postgres',password:'fixture-only-password',database:'postgres'};
 const adminDb=new pg.Pool(config);await adminDb.query('create database backup_api704');await adminDb.end();
-const db=new pg.Pool({...config,database:'backup_api704'}),password='fixture-backup-password',adminPassword='fixture-admin-password';
+const db=new pg.Pool({...config,database:'backup_api704'}),password='a',adminPassword='fixture-admin-password';
 let child,logs='';const origin='https://easonlin2013927.github.io',base='http://127.0.0.1:7040';
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const call=async(path,{token,body,method='GET',headers={}}={})=>{const response=await fetch(base+path,{method,headers:{Origin:origin,...(token?{Authorization:'Bearer '+token}:{}),...(body&&!Buffer.isBuffer(body)?{'Content-Type':'application/json'}:{}),...headers},body:body===undefined?undefined:Buffer.isBuffer(body)?body:JSON.stringify(body)});return {response,data:response.headers.get('Content-Type')?.includes('json')?await response.json():Buffer.from(await response.arrayBuffer())};};

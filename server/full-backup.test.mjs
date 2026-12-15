@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 import pg from 'pg';
-import {exportSnapshot,unpackSnapshot,importSnapshot,copyRestoredFiles,catalog,checkManifest} from './full-backup-core.mjs';
+import {exportSnapshot,unpackSnapshot,importSnapshot,copyRestoredFiles,catalog,checkManifest,requireBackupPassword} from './full-backup-core.mjs';
 const password='fixture-backup-password-2026';
 test('encrypted full backup restores accounts, exact bigint data and binary files, clears sessions, suppresses notifications and rolls back failed imports',async()=>{
  const native=process.env.BACKUP_TEST_PG==='1';const engine=native?new pg.Pool({host:'127.0.0.1',port:5432,user:'postgres',database:'backup704',password:'fixture-only-password'}):new PGlite();
@@ -37,6 +37,8 @@ test('encrypted full backup restores accounts, exact bigint data and binary file
   await assert.rejects(unpackSnapshot({archive,password:'incorrect-password',directory:join(work,'wrong')}),/密碼錯誤/);assert.equal((await db.query('select count(*)::int as n from sessions704')).rows[0].n,1);
   const damaged=Buffer.from(await readFile(archive));damaged[damaged.length-1]^=1;await writeFile(join(work,'damaged'),damaged);await assert.rejects(unpackSnapshot({archive:join(work,'damaged'),password,directory:join(work,'damaged-out')}),/密碼錯誤/);
   const directory=join(work,'unpacked');const decoded=await unpackSnapshot({archive,password,directory});assert.deepEqual(await readFile(join(directory,'files',key)),binary);
+  const shortArchive=join(work,'short.704backup');await exportSnapshot({db,root,destination:shortArchive,password:'a',workRoot:join(work,'work'),version:'0.52.4'});
+  const shortDecoded=await unpackSnapshot({archive:shortArchive,password:'a',directory:join(work,'short-unpacked')});assert.equal(shortDecoded.schema,decoded.schema);assert.equal(shortDecoded.files.length,1);
   const client=await db.connect();
   await client.query('insert into accounts704(id,role,disabled,password_hash,name) values($1,$2,false,$3,$4)',[randomUUID(),'student','fixture-hash','備份後新增']);
   await client.query('begin');await importSnapshot({client,manifest:decoded,directory,dryRun:true});await client.query('rollback');assert.equal((await client.query('select count(*)::int as n from accounts704')).rows[0].n,3);
@@ -54,4 +56,8 @@ test('encrypted full backup restores accounts, exact bigint data and binary file
 test('manifest rejects duplicate files, path traversal, symlinks described as file names and excessive expansion',()=>{
  const base={format:'704-full-backup',version:2,schema:'a'.repeat(64),tables:[],files:[]};const file={key:randomUUID(),size:1,sha256:'a'.repeat(64)};
  assert.throws(()=>checkManifest({...base,files:[file,file]}));assert.throws(()=>checkManifest({...base,files:[{...file,key:'../../escape'}]}));assert.throws(()=>checkManifest({...base,files:[{...file,size:21*1024**3}]}));
+});
+test('backup passwords accept one character and existing longer passwords, while retaining required and maximum-length validation',()=>{
+ for(const value of ['a','密','a'.repeat(256),password])assert.equal(requireBackupPassword(value),value);
+ for(const value of ['',undefined,null,123,'a'.repeat(257)])assert.throws(()=>requireBackupPassword(value));
 });

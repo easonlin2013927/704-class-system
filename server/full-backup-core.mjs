@@ -13,7 +13,7 @@ export const MAX_BACKUP=8*1024**3,MAX_EXPANDED=20*1024**3;
 const ephemeral=new Set(['sessions704','account_email_challenges704','account_security_codes704','school_mail_queue','school_mail_deliveries','school_push_subscriptions','school_push_delivery','system_backups704']);
 const fail=message=>{throw Object.assign(Error(message),{status:400});};
 const quote=value=>'"'+value.replaceAll('"','""')+'"';
-export function requireBackupPassword(value){if(typeof value!=='string'||value.length<12||value.length>256)fail('備份密碼須為 12 至 256 個字元，請另行妥善保存');return value;}
+export function requireBackupPassword(value){if(typeof value!=='string'||value.length===0||value.length>256)fail('請填寫備份密碼（最多 256 個字元），並另行妥善保存');return value;}
 export async function fileHash(path){const hash=createHash('sha256');for await(const part of createReadStream(path))hash.update(part);return hash.digest('hex');}
 export async function catalog(client){
  const columns=(await client.query(`select c.relname as name,a.attname as column,format_type(a.atttypid,a.atttypmod) as type,a.attnotnull as required,a.attgenerated as generated,a.attidentity as identity from pg_class c join pg_namespace n on n.oid=c.relnamespace join pg_attribute a on a.attrelid=c.oid where n.nspname='public' and c.relkind='r' and a.attnum>0 and not a.attisdropped order by c.relname,a.attnum`)).rows;

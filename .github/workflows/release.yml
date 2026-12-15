@@ -78,6 +78,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.52.3 >/dev/null 2>&1; then
-            gh release create v0.52.3 --target "$GITHUB_SHA" --title "v0.52.3 完整備份下載與上傳還原" --notes-file deploy/RELEASE.md 704-source.tar
+          if ! gh release view v0.52.4 >/dev/null 2>&1; then
+            gh release create v0.52.4 --target "$GITHUB_SHA" --title "v0.52.4 取消備份密碼最低字數限制" --notes-file deploy/RELEASE.md 704-source.tar
           fi
