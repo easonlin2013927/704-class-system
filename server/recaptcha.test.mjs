@@ -99,6 +99,7 @@ function routeFixture(captcha,maintenance={assertAccess:async()=>{}},role='stude
  const events=[],account={id:'account_1',role,password_hash:'hash'};
  const handler=runInNewContext(handlerSource,{
   createServer:callback=>callback,URL,console,portalAcceptsRole,origin:'https://app.example',body:async req=>req.data,
+  recoveryBusy:()=>false,trackRequest:()=>{},ticketStatus:async()=>null,
   fail:(status,message,code)=>{throw Object.assign(new Error(message),{status,code});},
   recaptcha:{config:()=>captcha.config(),verify:async token=>{events.push('captcha');await captcha.verify(token);}},
   firebaseAuth:{config:()=>({firebase:{enabled:true}}),login:async()=>{events.push('firebase');return {account};},validateLocal:async()=>{}},
