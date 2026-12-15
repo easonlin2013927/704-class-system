@@ -11,7 +11,7 @@ export async function mountBackupTools(host,cloud,{refresh=async()=>{},sleep=pau
  host.querySelector('[data-full-backup]').onsubmit=async event=>{
   event.preventDefault();if(working)return;const form=event.currentTarget,password=form.elements.backupPassword.value;
   if(password!==form.elements.confirmPassword.value){report('兩次備份密碼不一致');return;}lock(true);report('正在建立完整備份，請稍候…');form.reset();
-  try{const created=await cloud.school('backups','POST',{backup_password:password});await poll(()=>cloud.school('backups/'+created.id));await cloud.downloadBackup(created.id);report('已將備份交給瀏覽器下載。請確認電腦下載資料夾內有 .704backup 檔案，並另行保存密碼。');await refresh();}catch(error){report(error.message);}finally{lock(false);}
+  try{const destination=window.showSaveFilePicker?await window.showSaveFilePicker({suggestedName:'704-full-backup.704backup',types:[{description:'704 加密完整備份',accept:{'application/octet-stream':['.704backup']}}]}):null;const created=await cloud.school('backups','POST',{backup_password:password});await poll(()=>cloud.school('backups/'+created.id));await cloud.downloadBackup(created.id,destination);report('備份下載流程已完成。請確認選定位置或下載資料夾內有 .704backup 檔案，並另行保存密碼。');await refresh();}catch(error){report(error.message);}finally{lock(false);}
  };
  upload.onsubmit=async event=>{
   event.preventDefault();if(working||job)return;const file=upload.elements.archive.files[0],password=upload.elements.archivePassword.value;if(!file)return;

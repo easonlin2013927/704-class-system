@@ -80,13 +80,15 @@ export const cloud = {
   },
   presence(value={}){return request('/school/presence',{method:'POST',body:JSON.stringify(value),silent:true});},
   school(path,method='GET',value){return request('/school/'+path,{method,...(value===undefined?{}:{body:JSON.stringify(value)})});},
-  async downloadBackup(id){
+  async downloadBackup(id,fileHandle){
     window.dispatchEvent(new Event('operation-start'));
     try{
       const response=await fetch(config.url.replace(/\/$/,'')+'/school/backups/'+encodeURIComponent(id)+'/download',{credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{})},cache:'no-store'});
       if(!response.ok){const result=await readApiJson(response);throw new Error(result.message||'備份下載失敗');}
+      if(fileHandle&&response.body){const target=await fileHandle.createWritable();try{await response.body.pipeTo(target);}catch(error){await target.abort().catch(()=>{});throw error;}window.dispatchEvent(new CustomEvent('operation-result',{detail:{ok:true}}));return;}
+      if(Number(response.headers.get('Content-Length'))>256*1024**2)throw Error('這份備份較大，請使用 Chrome 或 Edge 的「下載完整備份」選擇存檔位置');
       const blob=await readSystemBlob(response),disposition=response.headers.get('Content-Disposition')||'',match=disposition.match(/filename="([^"]+)"/),url=URL.createObjectURL(blob),anchor=document.createElement('a');
-      anchor.href=url;anchor.download=match?.[1]||'704-backup.json.gz';document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      anchor.href=url;anchor.download=match?.[1]||'704-backup.704backup';document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
       window.dispatchEvent(new CustomEvent('operation-result',{detail:{ok:true}}));
     }catch(error){window.dispatchEvent(new CustomEvent('operation-result',{detail:{ok:false,message:error.message}}));throw error;}
     finally{window.dispatchEvent(new Event('operation-end'));}

@@ -10,7 +10,7 @@ import tar from 'tar-stream';
 const scrypt=promisify(derive),MAGIC=Buffer.from('704BKP2\n');
 export const uuidKey=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 export const MAX_BACKUP=8*1024**3,MAX_EXPANDED=20*1024**3;
-const ephemeral=new Set(['sessions704','account_email_challenges704','account_security_codes704','school_mail_queue','school_mail_deliveries','school_push_delivery','system_backups704']);
+const ephemeral=new Set(['sessions704','account_email_challenges704','account_security_codes704','school_mail_queue','school_mail_deliveries','school_push_subscriptions','school_push_delivery','system_backups704']);
 const fail=message=>{throw Object.assign(Error(message),{status:400});};
 const quote=value=>'"'+value.replaceAll('"','""')+'"';
 export function requireBackupPassword(value){if(typeof value!=='string'||value.length<12||value.length>256)fail('備份密碼須為 12 至 256 個字元，請另行妥善保存');return value;}
@@ -50,6 +50,7 @@ export async function exportSnapshot({db,root,destination,password,workRoot,vers
    const path=join(root,item.name),info=await lstat(path);if(!info.isFile()||info.isSymbolicLink())fail('附件目錄含有不支援的連結');
    manifest.files.push({key:item.name,size:info.size,sha256:await fileHash(path)});total+=info.size;
   }
+  await validateAttachments(client,schema,manifest);
   if(total>MAX_EXPANDED)fail('完整備份超過 20 GB，請改由維護人員匯出');await enoughSpace(workRoot,total);
   const salt=randomBytes(16),iv=randomBytes(12),key=await scrypt(password,salt,32),cipher=createCipheriv('aes-256-gcm',key,iv);
   const encrypt=new Transform({transform(chunk,_encoding,done){try{done(null,cipher.update(chunk));}catch(error){done(error);}},flush(done){try{this.push(cipher.final());this.push(cipher.getAuthTag());done();}catch(error){done(error);}}});
@@ -117,8 +118,7 @@ export async function importSnapshot({client,manifest,directory,fileMap=new Map(
  if(!(await client.query("select 1 from accounts704 where role='admin' and not disabled limit 1")).rowCount)fail('備份沒有可用的管理員，不能還原');
  for(const table of ['school_attachments','school_message_attachments','school_profile_files']){
   if(!schema.names.includes(table))continue;
-  const referenced=await client.query('select storage_key from '+quote(table)+' where storage_key is not null');
-  const keys=new Set(manifest.files.map(f=>f.key));if(referenced.rows.some(r=>!keys.has(r.storage_key)))fail('備份缺少附件，不能執行不完整還原');
+  await validateAttachments(client,schema,manifest,table);
   if(!dryRun)for(const [oldKey,newKey] of fileMap)await client.query('update '+quote(table)+' set storage_key=$1 where storage_key=$2',[newKey,oldKey]);
  }
  for(const row of currentBackups){row.created_by=null;await client.query('insert into system_backups704 select * from jsonb_populate_record(null::system_backups704,$1::jsonb)',[JSON.stringify(row)]);}
@@ -133,6 +133,14 @@ export async function importSnapshot({client,manifest,directory,fileMap=new Map(
   if(seq)await client.query('alter sequence '+seq+' restart with '+(maximum===null?'1':String(BigInt(maximum)+1n)));
  }
  return {tables:manifest.tables.length,rows:manifest.tables.reduce((sum,t)=>sum+t.rows,0),files:manifest.files.length};
+}
+async function validateAttachments(client,schema,manifest,onlyTable){
+ const files=new Map(manifest.files.map(f=>[f.key,f]));
+ for(const table of onlyTable?[onlyTable]:['school_attachments','school_message_attachments','school_profile_files']){
+  if(!schema.names.includes(table))continue;const fields=schema.columns.filter(c=>c.name===table).map(c=>c.column);const sizes=fields.includes('complete')&&fields.includes('declared_size');
+  const rows=(await client.query('select storage_key'+(sizes?',complete,declared_size':'')+' from '+quote(table)+' where storage_key is not null')).rows;
+  if(rows.some(row=>!files.has(row.storage_key)||(sizes&&row.complete&&Number(row.declared_size)!==files.get(row.storage_key).size)))fail('備份缺少附件或附件不完整，不能建立或還原完整備份');
+ }
 }
 async function* jsonLines(path){
  let pieces=[],size=0;
