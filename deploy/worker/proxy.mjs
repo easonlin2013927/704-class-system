@@ -9,8 +9,8 @@ const ORIGIN='https://easonlin2013927.github.io';
 const MAX_BODY=4*1024*1024;
 const METHODS=['GET','POST','PUT','PATCH','DELETE','OPTIONS'];
 const ID='[0-9a-fA-F-]{36}';
-const paths=new RegExp(`^(?:/(?:health|login|logout|me)|/account/(?:password|security-code/request|providers(?:/(?:google|github|microsoft))?)|/auth/firebase|/auth/email/(?:verify-confirm|password-reset/(?:request|confirm|code/(?:verify|confirm)))|/public/(?:banner|auth-config)|/settings/(?:banner|marquee|maintenance|operations(?:/(?:test-email|retry-notifications|check))?)|/admin/(?:accounts(?:/${ID})?|status)|/(?:announcements|countdowns)(?:/${ID}(?:/comments(?:/${ID})?)?)?|/school/[a-z-]+(?:/${ID}(?:/(?:check|messages|members|leave|report|download|replies|remind))?)?)$`);
-function responseHeaders(origin){const h=new Headers({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin','Content-Type':'application/json; charset=utf-8'});if(origin===ORIGIN){h.set('Access-Control-Allow-Origin',ORIGIN);h.set('Access-Control-Allow-Credentials','true');h.set('Access-Control-Allow-Methods',METHODS.join(', '));h.set('Access-Control-Allow-Headers','Content-Type, Authorization');h.set('Access-Control-Expose-Headers','Content-Disposition, Content-Length');h.set('Access-Control-Max-Age','600');}return h;}
+const paths=new RegExp(`^(?:/(?:health|login|logout|me)|/account/(?:password|security-code/request|providers(?:/(?:google|github|microsoft))?)|/auth/firebase|/auth/email/(?:verify-confirm|password-reset/(?:request|confirm|code/(?:verify|confirm)))|/public/(?:banner|auth-config)|/settings/(?:banner|marquee|maintenance|operations(?:/(?:test-email|retry-notifications|check))?)|/admin/(?:accounts(?:/${ID})?|status)|/(?:announcements|countdowns)(?:/${ID}(?:/comments(?:/${ID})?)?)?|/school/[a-z-]+(?:/${ID}(?:/(?:check|messages|members|leave|report|download|replies|remind|upload|validate|commit))?)?)$`);
+function responseHeaders(origin){const h=new Headers({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin','Content-Type':'application/json; charset=utf-8'});if(origin===ORIGIN){h.set('Access-Control-Allow-Origin',ORIGIN);h.set('Access-Control-Allow-Credentials','true');h.set('Access-Control-Allow-Methods',METHODS.join(', '));h.set('Access-Control-Allow-Headers','Content-Type, Authorization, X-704-Restore-Token');h.set('Access-Control-Expose-Headers','Content-Disposition, Content-Length');h.set('Access-Control-Max-Age','600');}return h;}
 function error(status,message,headers,code='SYS-API-001',request){
  const requestId=headers.get('X-704-Request-ID');
  headers.set('X-704-Error-Code',code);
@@ -42,7 +42,7 @@ export async function proxyRequest(request,{fetchUpstream=fetch,env={}}={}){
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  const upstreamHeaders=new Headers();
  if(request.headers.has('CF-Connecting-IP'))upstreamHeaders.set('CF-Connecting-IP',request.headers.get('CF-Connecting-IP'));
- for(const key of ['Authorization','Content-Type'])if(request.headers.has(key))upstreamHeaders.set(key,request.headers.get(key));
+ for(const key of ['Authorization','Content-Type','X-704-Restore-Token'])if(request.headers.has(key))upstreamHeaders.set(key,request.headers.get(key));
  const cookie=request.headers.get('Cookie')||'';const session=cookie.match(/(?:^|;\s*)__Host-704session=([0-9a-f]{64})(?:;|$)/)?.[1];
  if(!upstreamHeaders.has('Authorization')&&session)upstreamHeaders.set('Authorization','Bearer '+session);
  if(origin)upstreamHeaders.set('Origin',origin);

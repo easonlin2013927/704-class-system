@@ -17,16 +17,34 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm --prefix server ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm --prefix server audit --omit=dev --audit-level=high
       - run: bash -n deploy/update-api.sh
-      - run: node --test deploy/monitor/control.test.mjs deploy/monitor/smtp.test.mjs deploy/worker/operations.test.mjs src/operations-ui.test.mjs deploy/worker/error-reports.test.mjs src/error-report-client.test.mjs src/system-errors.test.mjs src/system-failure.test.mjs src/login-preparation.test.mjs src/login-flow.test.mjs src/login-captcha.test.mjs server/maintenance.test.mjs src/maintenance.test.mjs server/login-limits.test.mjs server/upload-limits.test.mjs src/portal.test.mjs server/recaptcha.test.mjs server/account-email.test.mjs server/classroom-permissions.test.mjs server/classroom.test.mjs server/today.test.mjs server/password.test.mjs server/firebase-auth.test.mjs server/mail-template.test.mjs src/mail-status.test.mjs deploy/worker/proxy.test.mjs && node src/firebase-auth.test.mjs && node src/cloud-auth.test.mjs && node src/login-loading.test.mjs && node src/pwa.test.mjs && node src/interface-icons.test.mjs && node scripts/preview-security.test.mjs
+      - run: node --test server/full-backup.test.mjs server/recovery-gate.test.mjs src/backup-ui.test.mjs deploy/monitor/control.test.mjs deploy/monitor/smtp.test.mjs deploy/worker/operations.test.mjs src/operations-ui.test.mjs deploy/worker/error-reports.test.mjs src/error-report-client.test.mjs src/system-errors.test.mjs src/system-failure.test.mjs src/login-preparation.test.mjs src/login-flow.test.mjs src/login-captcha.test.mjs server/maintenance.test.mjs src/maintenance.test.mjs server/login-limits.test.mjs server/upload-limits.test.mjs src/portal.test.mjs server/recaptcha.test.mjs server/account-email.test.mjs server/classroom-permissions.test.mjs server/classroom.test.mjs server/today.test.mjs server/password.test.mjs server/firebase-auth.test.mjs server/mail-template.test.mjs src/mail-status.test.mjs deploy/worker/proxy.test.mjs && node src/firebase-auth.test.mjs && node src/cloud-auth.test.mjs && node src/login-loading.test.mjs && node src/pwa.test.mjs && node src/interface-icons.test.mjs && node scripts/preview-security.test.mjs
       - run: node --check server/index.mjs && node --check server/account.mjs && node --check server/school.mjs && node --check server/system-center.mjs && node --check server/enhancements.mjs && node --check server/mail-events.mjs && node --check src/school.js && npm run check && npm run build && node --test scripts/portal-build.test.mjs scripts/system-fallback.test.mjs
   backup-restore:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: backup704
+          POSTGRES_PASSWORD: fixture-only-password
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d backup704"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm --prefix server ci
+      - run: BACKUP_TEST_PG=1 node --test server/full-backup.test.mjs
+      - run: node scripts/test-full-backup-api.mjs
       - run: bash -n deploy/backup/export-verified.sh && bash scripts/test-backup-export.sh
   windows-backup:
     runs-on: windows-latest
@@ -59,6 +77,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.51.0 >/dev/null 2>&1; then
-            gh release create v0.51.0 --target "$GITHUB_SHA" --title "v0.51.0 外部監測、加密備份與檢修排程" --notes-file deploy/RELEASE.md 704-source.tar
+          if ! gh release view v0.52.0 >/dev/null 2>&1; then
+            gh release create v0.52.0 --target "$GITHUB_SHA" --title "v0.52.0 完整備份下載與上傳還原" --notes-file deploy/RELEASE.md 704-source.tar
           fi

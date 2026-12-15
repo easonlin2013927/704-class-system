@@ -39,6 +39,14 @@ async function request(path, options = {}) {
   } catch(error) {if(mutation)window.dispatchEvent(new CustomEvent('operation-result',{detail:{ok:false,path,message:error.message}}));throw error;} finally { if(mutation)window.dispatchEvent(new Event('operation-end'));if(deleteKey)pendingDeletes.delete(deleteKey); }
 }
 export const cloud = {
+  recoveryInProgress:false,
+  async uploadRestorePart(id,offset,part){
+    const response=await fetch(config.url.replace(/\/$/,'')+'/school/restore-jobs/'+encodeURIComponent(id)+'/upload?offset='+offset,{method:'PATCH',credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/octet-stream'},body:part,cache:'no-store'});
+    const result=await readApiJson(response);if(!response.ok)throw Error(result.message||'備份上傳失敗');return result;
+  },
+  async restoreStatus(id,ticket){
+    const response=await fetch(config.url.replace(/\/$/,'')+'/school/restore-jobs/'+encodeURIComponent(id),{headers:{'X-704-Restore-Token':ticket},cache:'no-store'});const result=await readApiJson(response);if(!response.ok)throw Error(result.message||'無法確認還原狀態');return result;
+  },
   securityCode(action,data){return request('/account/security-code/'+action,{method:'POST',body:JSON.stringify(data),silent:true});},
   emailAction(action,data){return request('/auth/email/'+action,{method:'POST',body:JSON.stringify(data),silent:true});},
   async loginData(profile,onAccess=()=>{}){

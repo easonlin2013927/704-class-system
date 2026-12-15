@@ -1,4 +1,6 @@
 import {uploadLimitsSchema} from './upload-limits.mjs';
+import {migrateFullBackup,ticketStatus,setRecoveryRefresh,cleanupRestoreUploads} from './full-backup.mjs';
+import {recoveryBusy,trackRequest,runBackground} from './recovery-gate.mjs';
 import {createMaintenance,maintenanceSchema} from './maintenance.mjs';
 import {limitLogin,loginSource} from './login-limits.mjs';
 import {portalAcceptsRole} from './login-portals.mjs';
@@ -64,26 +66,29 @@ await migrateMailDeliveries();
 await migrateMailEvents();
 await classroom.migrate();
 await migrateSystemCenter();
+await migrateFullBackup();
 await migrateFirebaseAuth(db);
 const generatedPushKeys=webpush.generateVAPIDKeys();
 await db.query('insert into school_push_keys(id,public_key,private_key) values(1,$1,$2) on conflict(id) do nothing',[generatedPushKeys.publicKey,generatedPushKeys.privateKey]);
 const pushKeys=(await db.query('select public_key,private_key from school_push_keys where id=1')).rows[0];
 webpush.setVapidDetails('mailto:admin@example.com',pushKeys.public_key,pushKeys.private_key);
+setRecoveryRefresh(async()=>{const keys=(await db.query('select public_key,private_key from school_push_keys where id=1')).rows[0];if(keys)webpush.setVapidDetails('mailto:admin@example.com',keys.public_key,keys.private_key);});
+function recoveryInterval(action,ms){return setInterval(()=>runBackground(action).catch(()=>console.error('Background operation temporarily unavailable')),ms);}
 let pushBusy=false;
-const pushTimer=setInterval(async()=>{if(pushBusy)return;pushBusy=true;try{const pending=await db.query("select n.id,n.title,s.endpoint,s.subscription,a.role from school_notifications n join accounts704 a on a.id=n.account_id join school_push_subscriptions s on s.account_id=n.account_id and n.created_at>=s.created_at left join school_push_delivery d on d.notification_id=n.id and d.endpoint=s.endpoint left join school_notification_settings ns on ns.account_id=n.account_id cross join school_notification_gate ng where ng.id=1 and ng.external_enabled and n.external_allowed and d.notification_id is null and n.kind<>'points' and case n.kind when 'announcements' then coalesce(ns.announcements,true) when 'homework' then coalesce(ns.homework,true) when 'points' then coalesce(ns.points,true) when 'feedback' then coalesce(ns.feedback,true) else true end order by n.id limit 25");for(const item of pending.rows){try{await webpush.sendNotification(item.subscription,JSON.stringify({title:'704班級系統',body:item.title,url:item.role==='student'?'./?app=student#/student/login':item.role==='admin'?'./#/admin/login':item.role==='assistant'?'./?app=assistant#/assistant/login':'./?app=teacher#/teacher/login'}));await db.query('insert into school_push_delivery(notification_id,endpoint) values($1,$2) on conflict do nothing',[item.id,item.endpoint]);}catch(error){if(error.statusCode===404||error.statusCode===410)await db.query('delete from school_push_subscriptions where endpoint=$1',[item.endpoint]);}}}catch{console.error('Push delivery temporarily unavailable');}finally{pushBusy=false;}},15000);
+const pushTimer=recoveryInterval(async()=>{if(pushBusy)return;pushBusy=true;try{const pending=await db.query("select n.id,n.title,s.endpoint,s.subscription,a.role from school_notifications n join accounts704 a on a.id=n.account_id join school_push_subscriptions s on s.account_id=n.account_id and n.created_at>=s.created_at left join school_push_delivery d on d.notification_id=n.id and d.endpoint=s.endpoint left join school_notification_settings ns on ns.account_id=n.account_id cross join school_notification_gate ng where ng.id=1 and ng.external_enabled and n.external_allowed and d.notification_id is null and n.kind<>'points' and case n.kind when 'announcements' then coalesce(ns.announcements,true) when 'homework' then coalesce(ns.homework,true) when 'points' then coalesce(ns.points,true) when 'feedback' then coalesce(ns.feedback,true) else true end order by n.id limit 25");for(const item of pending.rows){try{await webpush.sendNotification(item.subscription,JSON.stringify({title:'704班級系統',body:item.title,url:item.role==='student'?'./?app=student#/student/login':item.role==='admin'?'./#/admin/login':item.role==='assistant'?'./?app=assistant#/assistant/login':'./?app=teacher#/teacher/login'}));await db.query('insert into school_push_delivery(notification_id,endpoint) values($1,$2) on conflict do nothing',[item.id,item.endpoint]);}catch(error){if(error.statusCode===404||error.statusCode===410)await db.query('delete from school_push_subscriptions where endpoint=$1',[item.endpoint]);}}}catch{console.error('Push delivery temporarily unavailable');}finally{pushBusy=false;}},15000);
 pushTimer.unref();
-const broadcastTimer=setInterval(processBroadcasts,3000);broadcastTimer.unref();
-const mailTimer=setInterval(processMultiMail,15000);mailTimer.unref();
+const broadcastTimer=recoveryInterval(processBroadcasts,3000);broadcastTimer.unref();
+const mailTimer=recoveryInterval(processMultiMail,15000);mailTimer.unref();
 let chatNoticeBusy=false;
-const chatNoticeTimer=setInterval(async()=>{if(chatNoticeBusy)return;chatNoticeBusy=true;try{await classroom.scheduleChat();}catch{console.error('Chat notice scheduling unavailable');}finally{chatNoticeBusy=false;}},15000);chatNoticeTimer.unref();
-const rankingMailTimer=setInterval(scheduleWeeklyRanking,60000);rankingMailTimer.unref();
-scheduleWeeklyRanking();
-const digestMailTimer=setInterval(scheduleDigests,60000);digestMailTimer.unref();
-scheduleDigests();
-const scheduledAnnouncementTimer=setInterval(()=>publishScheduledAnnouncements().catch(()=>console.error('Scheduled announcement publishing unavailable')),30000);scheduledAnnouncementTimer.unref();
-publishScheduledAnnouncements().catch(()=>{});
-const expiredChatFileTimer=setInterval(()=>cleanupExpiredChatFiles().catch(()=>console.error('Expired chat file cleanup unavailable')),60*60*1000);expiredChatFileTimer.unref();
-cleanupExpiredChatFiles().catch(()=>{});
+const chatNoticeTimer=recoveryInterval(async()=>{if(chatNoticeBusy)return;chatNoticeBusy=true;try{await classroom.scheduleChat();}catch{console.error('Chat notice scheduling unavailable');}finally{chatNoticeBusy=false;}},15000);chatNoticeTimer.unref();
+const rankingMailTimer=recoveryInterval(scheduleWeeklyRanking,60000);rankingMailTimer.unref();
+runBackground(scheduleWeeklyRanking).catch(()=>{});
+const digestMailTimer=recoveryInterval(scheduleDigests,60000);digestMailTimer.unref();
+runBackground(scheduleDigests).catch(()=>{});
+const scheduledAnnouncementTimer=recoveryInterval(()=>publishScheduledAnnouncements().catch(()=>console.error('Scheduled announcement publishing unavailable')),30000);scheduledAnnouncementTimer.unref();
+runBackground(publishScheduledAnnouncements).catch(()=>{});
+const expiredChatFileTimer=recoveryInterval(()=>cleanupExpiredChatFiles().catch(()=>console.error('Expired chat file cleanup unavailable')),60*60*1000);expiredChatFileTimer.unref();
+runBackground(cleanupExpiredChatFiles).catch(()=>{});
 const server = createServer(async (req,res) => {
  const send = (code,data) => { res.writeHead(code,{"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(data)); };
  res.setHeader("Cache-Control","no-store");
@@ -91,13 +96,18 @@ const server = createServer(async (req,res) => {
  res.setHeader("Vary","Origin");
  if (req.headers.origin === origin) {
  res.setHeader("Access-Control-Allow-Origin",origin);
- res.setHeader("Access-Control-Allow-Headers","Content-Type, Authorization");
+ res.setHeader("Access-Control-Allow-Headers","Content-Type, Authorization, X-704-Restore-Token");
  res.setHeader("Access-Control-Allow-Methods","GET, POST, PUT, PATCH, DELETE, OPTIONS");
  }
  try {
  if (req.headers.origin && req.headers.origin !== origin) fail(403,"來源不被允許");
  if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
  const path = new URL(req.url,"http://localhost").pathname;
+ const restoreStatus=path.match(/^\/school\/restore-jobs\/([a-f0-9-]{36})$/i);
+ if(req.method==='GET'&&restoreStatus){const status=await ticketStatus(restoreStatus[1],req.headers['x-704-restore-token']);if(!status)fail(403,'沒有查看此還原工作的權限');return send(200,status);}
+ const backupPoll=req.method==='GET'&&/^\/school\/backups\/[a-f0-9-]{36}$/i.test(path);
+ if(recoveryBusy()&&path!=='/health'&&!backupPoll)fail(503,'系統正在備份或還原，請稍後再試','SYSTEM_MAINTENANCE');
+ if(path!=='/health'&&!backupPoll)trackRequest(res);
  if (path === "/health" && req.method === "GET") { await db.query("select 1"); return send(200,{status:"ok"}); }
  if(req.method==="GET"&&await serveProfileFile(path,res))return;
  if(path==='/public/auth-config'&&req.method==='GET')return send(200,{...firebaseAuth.config(),recaptcha:recaptcha.config()});
@@ -149,7 +159,7 @@ const server = createServer(async (req,res) => {
  if(path==='/me'&&req.method==='GET')await maintenance.assertAccess(user.role);
  if(path!=='/logout')await firebaseAuth.validateLocal(user);
  user.permissions=await permissionsFor(user);
- await db.query('update sessions704 set last_seen=now(),user_agent=case when user_agent=\'\' then $2 else user_agent end where token_hash=$1',[digest(token),String(req.headers['user-agent']||'').slice(0,500)]);
+ if(!backupPoll)await db.query('update sessions704 set last_seen=now(),user_agent=case when user_agent=\'\' then $2 else user_agent end where token_hash=$1',[digest(token),String(req.headers['user-agent']||'').slice(0,500)]);
  if (path === "/logout" && req.method === "POST") { await db.query("delete from sessions704 where token_hash=$1",[digest(token)]); return send(200,{ok:true}); }
  if(path==='/account/security-code/request'&&req.method==='POST')return send(202,await accountEmail.requestSecurityCode(user,await body(req),digest(token)));
  if(path === "/account/password" && req.method === "POST"){
@@ -219,7 +229,7 @@ const server = createServer(async (req,res) => {
  if(await classroom.routes({path,query,method:req.method,user,readBody:()=>body(req),send}))return;
  if(await enhancementRoutes({path,query,method:req.method,user,tokenHash:digest(token),readBody:()=>body(req),send,req,res}))return;
  await authorizeEnhancedSchoolRoute(user,path,req.method);
- return await schoolRoutes({path,query,method:req.method,user,readBody:()=>body(req),send,res});
+ return await schoolRoutes({path,query,method:req.method,user,readBody:()=>body(req),send,res,req});
  }
  if(path==="/me"&&req.method==="PATCH"){
  const value=await body(req);
@@ -378,5 +388,7 @@ const server = createServer(async (req,res) => {
 server.requestTimeout=30000;
 server.headersTimeout=15000;
 server.listen(7040,"0.0.0.0",()=>console.log("704 API ready on port 7040"));
-const cleanup=setInterval(()=>{  db.query("delete from sessions704 where expires_at<now()").catch(()=>{}); },60000);
+const cleanup=recoveryInterval(()=>{ return db.query("delete from sessions704 where expires_at<now()").catch(()=>{}); },60000);
 cleanup.unref();
+
+const restoreUploadCleanup=recoveryInterval(cleanupRestoreUploads,3600000);restoreUploadCleanup.unref();

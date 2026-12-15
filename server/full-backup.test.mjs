@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,writeFile,readFile,rm,readdir} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {PGlite} from '@electric-sql/pglite';
+import pg from 'pg';
+import {exportSnapshot,unpackSnapshot,importSnapshot,copyRestoredFiles,catalog,checkManifest} from './full-backup-core.mjs';
+const password='fixture-backup-password-2026';
+test('encrypted full backup restores accounts, exact bigint data and binary files, clears sessions, suppresses notifications and rolls back failed imports',async()=>{
+ const native=process.env.BACKUP_TEST_PG==='1';const engine=native?new pg.Pool({host:'127.0.0.1',port:5432,user:'postgres',database:'backup704',password:'fixture-only-password'}):new PGlite();
+ const db=native?engine:{query:(...args)=>engine.query(...args),connect:async()=>({query:(...args)=>engine.query(...args),release(){}})};
+ const work=await mkdtemp(join(tmpdir(),'704-full-backup-')),root=join(work,'uploads');await mkdir(root);const key=randomUUID(),admin=randomUUID(),student=randomUUID(),post=randomUUID();
+ try{
+  await (native?db.query.bind(db):engine.exec.bind(engine))(`create table accounts704(id uuid primary key,role text not null,disabled boolean not null default false,password_hash text not null,name text not null);
+   create table announcements704(id uuid primary key,author_id uuid references accounts704(id),title text not null);
+   create table sessions704(id uuid primary key,account_id uuid references accounts704(id));
+   create table school_attachments(id uuid primary key,announcement_id uuid references announcements704(id),storage_key text);
+   create table school_notifications(id bigint generated always as identity primary key,account_id uuid references accounts704(id),title text);
+   create table system_backups704(id uuid primary key,file_name text,created_by uuid references accounts704(id));
+   create table system_maintenance704(id int primary key,enabled boolean,updated_at timestamptz default now());
+   insert into system_maintenance704 values(1,false,now());
+   create function school_test_notify() returns trigger language plpgsql as $$ begin insert into school_notifications(account_id,title) values(new.author_id,new.title);return new;end $$;
+   create trigger school_test_notify after insert on announcements704 for each row execute function school_test_notify();`);
+  await db.query('insert into accounts704 values($1,$2,false,$3,$4),($5,$6,false,$7,$8)',[admin,'admin','fixture-hash','管理員',student,'student','fixture-hash','學生 🐈']);
+  await db.query('insert into announcements704 values($1,$2,$3)',[post,admin,"完整公告 ' ; select 1 🐈"]);
+  await db.query('insert into sessions704 values($1,$2)',[randomUUID(),admin]);
+  await db.query('insert into school_attachments values($1,$2,$3)',[randomUUID(),post,key]);
+  await db.query("insert into school_notifications(id,account_id,title) overriding system value values(9007199254740994,$1,'大整數')",[admin]);
+  const binary=Buffer.from([0,10,13,128,255,0,1]);await writeFile(join(root,key),binary);
+  const archive=join(work,'complete.704backup');const manifest=await exportSnapshot({db,root,destination:archive,password,workRoot:join(work,'work'),version:'0.52.0'});
+  assert.equal(manifest.files.length,1);assert.equal(manifest.tables.find(t=>t.name==='sessions704').rows,0);
+  await assert.rejects(unpackSnapshot({archive,password:'incorrect-password',directory:join(work,'wrong')}),/密碼錯誤/);assert.equal((await db.query('select count(*)::int as n from sessions704')).rows[0].n,1);
+  const damaged=Buffer.from(await readFile(archive));damaged[damaged.length-1]^=1;await writeFile(join(work,'damaged'),damaged);await assert.rejects(unpackSnapshot({archive:join(work,'damaged'),password,directory:join(work,'damaged-out')}),/密碼錯誤/);
+  const directory=join(work,'unpacked');const decoded=await unpackSnapshot({archive,password,directory});assert.deepEqual(await readFile(join(directory,'files',key)),binary);
+  const client=await db.connect();
+  await client.query('insert into accounts704 values($1,$2,false,$3,$4)',[randomUUID(),'student','fixture-hash','備份後新增']);
+  await client.query('begin');await importSnapshot({client,manifest:decoded,directory,dryRun:true});await client.query('rollback');assert.equal((await client.query('select count(*)::int as n from accounts704')).rows[0].n,3);
+  const files=await copyRestoredFiles({root,directory,manifest:decoded});assert.notEqual(files.get(key),key);await client.query('begin');await importSnapshot({client,manifest:decoded,directory,fileMap:files});await client.query('commit');
+  assert.equal((await client.query('select count(*)::int as n from accounts704')).rows[0].n,2);assert.equal((await client.query('select count(*)::int as n from sessions704')).rows[0].n,0);
+  assert.equal((await client.query('select count(*)::int as n from school_notifications')).rows[0].n,2);assert.equal((await client.query('select enabled from system_maintenance704')).rows[0].enabled,true);
+  assert.deepEqual(await readFile(join(root,files.get(key))),binary);assert.deepEqual(await readFile(join(root,key)),binary);
+  const next=(await client.query("insert into school_notifications(account_id,title) values($1,'新通知') returning id::text",[admin])).rows[0].id;assert.equal(next,'9007199254740995');
+  await client.query('begin');await assert.rejects(importSnapshot({client,manifest:{...decoded,schema:'0'.repeat(64)},directory}),/不相容/);await client.query('rollback');assert.equal((await client.query('select count(*)::int as n from accounts704')).rows[0].n,2);
+  const rowPath=join(directory,'tables','announcements704.jsonl'),original=await readFile(rowPath,'utf8');await writeFile(rowPath,original.replace(admin,randomUUID()));await client.query('begin');await assert.rejects(importSnapshot({client,manifest:decoded,directory}));await client.query('rollback');assert.equal((await client.query('select count(*)::int as n from accounts704')).rows[0].n,2);assert.equal((await client.query('select count(*)::int as n from school_notifications')).rows[0].n,3);
+  client.release();assert.ok((await catalog(db)).names.includes('accounts704'));
+ }finally{if(native)await engine.end();else await engine.close();await rm(work,{recursive:true,force:true});}
+});
+test('manifest rejects duplicate files, path traversal, symlinks described as file names and excessive expansion',()=>{
+ const base={format:'704-full-backup',version:2,schema:'a'.repeat(64),tables:[],files:[]};const file={key:randomUUID(),size:1,sha256:'a'.repeat(64)};
+ assert.throws(()=>checkManifest({...base,files:[file,file]}));assert.throws(()=>checkManifest({...base,files:[{...file,key:'../../escape'}]}));assert.throws(()=>checkManifest({...base,files:[{...file,size:21*1024**3}]}));
+});

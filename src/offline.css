@@ -199,3 +199,9 @@
     transition: none !important;
   }
 }
+#full-backup-tools fieldset{border:0;padding:0;margin:0;min-width:0}
+#full-backup-tools form{display:grid;gap:14px;max-width:640px}
+#full-backup-tools label{display:grid;gap:6px}
+#full-backup-tools input{max-width:100%;min-width:0}
+#full-backup-tools hr{margin:28px 0;border:0;border-top:1px solid #333}
+#full-backup-tools [data-full-backup-status]{white-space:pre-line;overflow-wrap:anywhere}

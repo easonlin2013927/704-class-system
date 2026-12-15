@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {randomUUID,randomBytes} from 'node:crypto';
+import pg from 'pg';
+import {hash,digest} from '../server/password.mjs';
+if(process.env.GITHUB_ACTIONS!=='true')throw Error('Run this destructive synthetic fixture only on a disposable GitHub Actions runner');
+const work=await mkdtemp(join(tmpdir(),'704-api-recovery-')),root=join(work,'uploads');await mkdir(root);
+const config={host:'127.0.0.1',port:5432,user:'postgres',password:'fixture-only-password',database:'postgres'};
+const adminDb=new pg.Pool(config);await adminDb.query('create database backup_api704');await adminDb.end();
+const db=new pg.Pool({...config,database:'backup_api704'}),password='fixture-backup-password',adminPassword='fixture-admin-password';
+let child,logs='';const origin='https://easonlin2013927.github.io',base='http://127.0.0.1:7040';
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const call=async(path,{token,body,method='GET',headers={}}={})=>{const response=await fetch(base+path,{method,headers:{Origin:origin,...(token?{Authorization:'Bearer '+token}:{}),...(body&&!Buffer.isBuffer(body)?{'Content-Type':'application/json'}:{}),...headers},body:body===undefined?undefined:Buffer.isBuffer(body)?body:JSON.stringify(body)});return {response,data:response.headers.get('Content-Type')?.includes('json')?await response.json():Buffer.from(await response.arrayBuffer())};};
+const poll=async read=>{for(let i=0;i<120;i++){const result=await read();if(['done','validated','ready'].includes(result.status))return result;if(result.status==='failed')throw Error(result.error);await wait(500);}throw Error('Fixture operation timed out');};
+try{
+ child=spawn(process.execPath,['index.mjs'],{cwd:new URL('../server/',import.meta.url),env:{...process.env,PGHOST:'127.0.0.1',PGPORT:'5432',PGUSER:'postgres',PGPASSWORD:config.password,PGDATABASE:'backup_api704',ALLOWED_ORIGIN:origin,CHAT_UPLOAD_DIR:root,MAIL_GMAIL_USER:'',MAIL_GMAIL_APP_PASSWORD:''},stdio:['ignore','pipe','pipe']});child.stdout.on('data',data=>{logs+=data;});child.stderr.on('data',data=>{logs+=data;});
+ let ready=false;for(let i=0;i<90;i++){if(child.exitCode!==null)throw Error('Fixture API exited: '+logs);try{const result=await fetch(base+'/health');if(result.ok){ready=true;break;}}catch{}await wait(500);}assert.equal(ready,true,logs);
+ const admin=randomUUID(),teacher=randomUUID(),session=randomBytes(32).toString('hex'),teacherToken=randomBytes(32).toString('hex');
+ for(const [id,role,email,name] of [[admin,'admin','admin@fixture.invalid','備份管理員'],[teacher,'teacher','teacher@fixture.invalid','教師']])await db.query('insert into accounts704(id,role,email,display_name,password_hash,must_change_password,must_add_email,must_change_email) values($1,$2,$3,$4,$5,false,false,false)',[id,role,email,name,await hash(adminPassword)]);
+ await db.query("insert into sessions704(token_hash,account_id,expires_at) values($1,$2,now()+interval '1 hour'),($3,$4,now()+interval '1 hour')",[digest(session),admin,digest(teacherToken),teacher]);
+ const fileId=randomUUID(),fileKey=randomUUID(),bytes=Buffer.from([0,10,13,128,255]);await writeFile(join(root,fileKey),bytes);
+ await db.query("insert into school_profile_files(id,account_id,kind,mime_type,declared_size,storage_key,uploaded_size,complete) values($1,$2,'avatar','image/png',5,$3,5,true)",[fileId,admin,fileKey]);
+ assert.equal((await call('/school/backups',{method:'POST',token:teacherToken,body:{backup_password:password}})).response.status,403);
+ const backup=await call('/school/backups',{method:'POST',token:session,body:{backup_password:password}});assert.equal(backup.response.status,202,JSON.stringify(backup.data));await poll(async()=>{const result=await call('/school/backups/'+backup.data.id,{token:session});assert.equal(result.response.status,200,JSON.stringify(result.data));return result.data;});
+ const download=await call('/school/backups/'+backup.data.id+'/download',{token:session});assert.equal(download.response.status,200);assert.ok(download.data.subarray(0,8).equals(Buffer.from('704BKP2\n')));
+ await db.query("update accounts704 set display_name='備份之後的名稱' where id=$1",[admin]);
+ assert.equal((await call('/school/restore-jobs',{method:'POST',token:teacherToken,body:{size:download.data.length}})).response.status,403);
+ const created=await call('/school/restore-jobs',{method:'POST',token:session,body:{size:download.data.length}});assert.equal(created.response.status,201,JSON.stringify(created.data));const job=created.data;
+ assert.equal((await call('/school/restore-jobs/'+job.id)).response.status,403);
+ assert.equal((await call('/school/restore-jobs/'+job.id+'/upload?offset=4',{method:'PATCH',token:session,body:Buffer.from([1]),headers:{'Content-Type':'application/octet-stream'}})).response.status,409);
+ for(let offset=0;offset<download.data.length;offset+=2*1024**2){const result=await call('/school/restore-jobs/'+job.id+'/upload?offset='+offset,{method:'PATCH',token:session,body:download.data.subarray(offset,offset+2*1024**2),headers:{'Content-Type':'application/octet-stream'}});assert.equal(result.response.status,200,JSON.stringify(result.data));}
+ const validation=await call('/school/restore-jobs/'+job.id+'/validate',{method:'POST',token:session,body:{backup_password:password}});assert.equal(validation.response.status,202,JSON.stringify(validation.data));const readStatus=async()=>{const result=await call('/school/restore-jobs/'+job.id,{headers:{'X-704-Restore-Token':job.ticket}});assert.equal(result.response.status,200);return result.data;};const preview=await poll(readStatus);assert.equal(preview.status,'validated');assert.equal(preview.preview.files,1);
+ assert.equal((await db.query('select display_name from accounts704 where id=$1',[admin])).rows[0].display_name,'備份之後的名稱');
+ const wrong=await call('/school/restore-jobs/'+job.id+'/commit',{method:'POST',token:session,body:{current_password:'wrong',backup_password:password,confirmation:'還原全部資料'}});assert.equal(wrong.response.status,403);assert.equal((await readStatus()).status,'validated');
+ const restore=await call('/school/restore-jobs/'+job.id+'/commit',{method:'POST',token:session,body:{current_password:adminPassword,backup_password:password,confirmation:'還原全部資料'}});assert.equal(restore.response.status,202,JSON.stringify(restore.data));const done=await poll(readStatus);assert.equal(done.status,'done');assert.ok(done.safety_backup);
+ assert.equal((await db.query('select display_name from accounts704 where id=$1',[admin])).rows[0].display_name,'備份管理員');assert.equal((await db.query('select count(*)::int as n from sessions704')).rows[0].n,0);
+ const restoredKey=(await db.query('select storage_key from school_profile_files where id=$1',[fileId])).rows[0].storage_key;assert.notEqual(restoredKey,fileKey);assert.deepEqual(await readFile(join(root,restoredKey)),bytes);
+ assert.equal((await db.query('select enabled from system_maintenance704 where id=1')).rows[0].enabled,true);assert.equal((await db.query("select count(*)::int as n from school_mail_queue where status='pending'")).rows[0].n,0);
+ assert.equal((await call('/me',{token:session})).response.status,401);console.log('FULL_BACKUP_API_ENCRYPT_DOWNLOAD_UPLOAD_VALIDATE_RESTORE_OK');
+}catch(error){console.error(logs);throw error;}finally{if(child){child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)resolve();else child.once('exit',resolve);});}await db.end();await rm(work,{recursive:true,force:true});}

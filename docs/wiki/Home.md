@@ -80,3 +80,5 @@ API 與資料庫已完成連接。請使用管理員配發的帳號登入，沒�
 [一鍵問題回報](https://github.com/easonlin2013927/704-class-system/wiki/One-Click-Reports)
 
 [外部監測、異地備份與預定檢修](https://github.com/easonlin2013927/704-class-system/wiki/Operations-and-Backups)
+
+[完整備份下載與上傳還原](https://github.com/easonlin2013927/704-class-system/wiki/Local-Backup-and-Restore)

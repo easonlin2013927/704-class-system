@@ -3,6 +3,7 @@ import {presenceSql} from './classroom.mjs';
 import { db } from './db.mjs';
 import {loadToday} from './today.mjs';
 import {createBackup,deleteBackup,healthCenter,listBackups,streamBackup} from './system-center.mjs';
+import {backupState,newRestore,uploadRestore,validateRestore,commitRestore,cancelRestore} from './full-backup.mjs';
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const text=(value,max=2000)=>{if(typeof value!=='string'||!value.trim()||value.trim().length>max)fail(400,`請填寫內容（最多 ${max} 字）`);return value.trim();};
@@ -89,7 +90,7 @@ export async function migrateSchool(){await db.query(`
  create trigger school_notify_grade after insert on school_grades for each row execute function school_notify_event();
  create index if not exists school_records_student on school_records(student_id,record_day);
  `);}
-export async function schoolRoutes({path,query,method,user,readBody,send,res}){
+export async function schoolRoutes({path,query,method,user,readBody,send,res,req}){
  const tail=path.slice('/school/'.length).split('/');const [resource,id,action]=tail;
  if(resource==='health-center'){
   requireRole(user.role==='admin'&&can(user,'site_settings'));
@@ -98,9 +99,18 @@ export async function schoolRoutes({path,query,method,user,readBody,send,res}){
  if(resource==='backups'){
   requireRole(user.role==='admin'&&can(user,'site_settings'));
   if(method==='GET'&&!id)return send(200,await listBackups());
-  if(method==='POST'&&!id)return send(201,await createBackup(user));
+  if(method==='POST'&&!id)return send(202,await createBackup(user,await readBody()));
+  if(method==='GET'&&uuid(id)&&!action)return send(200,await backupState(id));
   if(method==='GET'&&uuid(id)&&action==='download')return streamBackup(id,res);
   if(method==='DELETE'&&uuid(id))return send(200,await deleteBackup(id));
+ }
+ if(resource==='restore-jobs'){
+  requireRole(user.role==='admin');
+  if(method==='POST'&&!id)return send(201,await newRestore(user,await readBody()));
+  if(method==='PATCH'&&uuid(id)&&action==='upload')return send(200,await uploadRestore(user,id,Number(query.get('offset')),req));
+  if(method==='POST'&&uuid(id)&&action==='validate')return send(202,await validateRestore(user,id,await readBody()));
+  if(method==='POST'&&uuid(id)&&action==='commit')return send(202,await commitRestore(user,id,await readBody()));
+  if(method==='DELETE'&&uuid(id)&&!action)return send(200,await cancelRestore(user,id));
  }
  if(resource==='today'&&method==='GET'){
   return send(200,await loadToday(db,user));
