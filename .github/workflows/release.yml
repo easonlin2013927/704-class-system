@@ -44,6 +44,7 @@ jobs:
           cache: npm
       - run: npm ci && npm --prefix server ci
       - run: BACKUP_TEST_PG=1 node --test server/full-backup.test.mjs
+      - run: bash scripts/test-api-image-permissions.sh
       - run: node scripts/test-full-backup-api.mjs
       - run: bash -n deploy/backup/export-verified.sh && bash scripts/test-backup-export.sh
   windows-backup:
@@ -77,6 +78,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.52.2 >/dev/null 2>&1; then
-            gh release create v0.52.2 --target "$GITHUB_SHA" --title "v0.52.2 完整備份下載與上傳還原" --notes-file deploy/RELEASE.md 704-source.tar
+          if ! gh release view v0.52.3 >/dev/null 2>&1; then
+            gh release create v0.52.3 --target "$GITHUB_SHA" --title "v0.52.3 完整備份下載與上傳還原" --notes-file deploy/RELEASE.md 704-source.tar
           fi

@@ -1,4 +1,4 @@
-# v0.52.2 完整備份下載與上傳還原
+# v0.52.3 完整備份下載與上傳還原
 
 管理員可在「系統健康與備份中心」下載包含資料表與附件的加密 .704backup 檔，並分段上傳、驗證及還原。還原前預覽時間、版本與筆數，需重新驗證管理員密碼及明確確認；執行前自動保留目前狀態的加密備份。
 
@@ -11,3 +11,5 @@
 固定入口：https://easonlin2013927.github.io/704-class-system/
 管理員：https://easonlin2013927.github.io/704-class-system/admin/
 完整操作：https://github.com/easonlin2013927/704-class-system/wiki/Local-Backup-and-Restore
+
+映像明確設定程式檔為可讀權限，驗證 umask 077 匯出後仍能以非 root 帳號執行 API。
