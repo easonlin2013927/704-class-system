@@ -1052,6 +1052,7 @@ if(activeRole==='admin'||isPwaWindow()){
  initialLoginPreparation.catch(()=>{});
 }
 render();
+window.__704SystemReady=true;
 registerPwaInBackground();
 refreshBanner();
 setInterval(()=>{if(!state.session&&!document.hidden)refreshBanner();},30000);

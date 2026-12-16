@@ -10,7 +10,9 @@ export async function systemFetch(url,options={}, {fetchImpl=fetch,timeoutMs=200
   phase='body';
   if(response.ok&&response.headers.get('Content-Type')?.includes('text/html'))throw systemError('SYS-HOST-007');
   if(!response.ok)await readApiJson(response.clone(),{report:false});
-  return await consume(response);
+  const result=await consume(response);
+  if(response.ok&&typeof window!=='undefined')window.dispatchEvent(new Event('system-reachable'));
+  return result;
  }catch(error){
   if(options.signal?.aborted){
    if(options.signal.reason?.supportCode)throw report?reportSystemError(options.signal.reason):options.signal.reason;

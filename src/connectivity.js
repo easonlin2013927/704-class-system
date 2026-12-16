@@ -1,105 +1,38 @@
-import {errorCard,errorSvg,systemErrors} from './system-errors.js';
-import {bindErrorReport} from './error-report-client.js';
-const CHECK_INTERVAL_MS = 30000;
-const CHECK_TIMEOUT_MS = 4000;
-const INITIAL_CHECK_DELAY_MS = 1800;
+import {systemError,reportSystemError} from './system-errors.js';
 
-let checkSequence = 0;
-let checking = false;
-let hasConfirmedOnline = false;
-
-function createOfflineScreen(version) {
-  const screen = document.createElement('dialog');
-  screen.id = 'offline-screen';
-  screen.className = 'offline-screen system-error-screen';
-  screen.hidden = true;
-  screen.setAttribute('role', 'alert');
-  screen.setAttribute('aria-live', 'assertive');
-  screen.setAttribute('aria-labelledby','offline-title');
-  screen.addEventListener('cancel',event=>event.preventDefault());
-  screen.innerHTML = errorCard('SYS-NET-001',{version}).replaceAll('system-error-retry-status','offline-status-text').replaceAll('system-error-retry','offline-retry').replaceAll('system-error-title','offline-title').replaceAll('id="system-error-report','id="offline-report');
-  screen.errorReporting=bindErrorReport(screen);
-  document.body.append(screen);
-  return screen;
+// Online/offline events are hints, not proof that the application is unavailable.
+export async function probeWebsite({fetchImpl=fetch,baseURI=document.baseURI,signal,timeoutMs=10000}={}){
+ const controller=new AbortController();
+ const abort=()=>controller.abort(signal?.reason);
+ if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
+ const timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{
+  const url=new URL('./index.html',baseURI);url.searchParams.set('connectivity',String(Date.now()));
+  const response=await fetchImpl(url,{method:'HEAD',cache:'no-store',credentials:'omit',signal:controller.signal});
+  // Any readable HTTP response proves network reachability, even a missing file.
+  if(!response.status||response.type==='opaque')throw Error('No readable response');
+ }catch(error){
+  if(signal?.aborted)throw error;
+  throw systemError(controller.signal.aborted?'SYS-NET-012':'SYS-NET-011');
+ }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
 
-function applyConnectivityState(online, screen,code='SYS-NET-001') {
-  const app = document.querySelector('#app');
-  const wasOffline = document.body.classList.contains('is-offline');
-  document.body.classList.toggle('is-offline', !online);
-  document.documentElement.dataset.connectivity = online ? 'online' : 'offline';
-  screen.hidden = online;
-  if(online)screen.close?.();else if(!screen.open)screen.showModal?.();
-  if (app) {
-    app.inert = !online || document.body.classList.contains('is-system-error');
-    app.setAttribute('aria-hidden', String(app.inert));
-  }
-  if(!online){
-    const item=systemErrors[code];
-    screen.querySelector('#offline-title').textContent=item.title;
-    screen.querySelector('.maintenance-description').textContent=item.message;
-    screen.querySelector('.maintenance-icon').innerHTML=errorSvg(item.icon);
-    screen.querySelector('.system-error-details strong').textContent=code;
-    if(!wasOffline){const time=new Date().toISOString();screen.querySelector('time').textContent=time;screen.errorReporting?.reset({code,time});screen.querySelector('#offline-retry').focus();}
-  }
-}
-
-async function probeConnection(screen) {
-  if (checking) return;
-  if (!navigator.onLine) {
-    applyConnectivityState(false, screen);
-    return;
-  }
-
-  checking = true;
-  const currentCheck = ++checkSequence;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
-  const status = screen.querySelector('#offline-status-text');
-  const button = screen.querySelector('#offline-retry');
-  if (!screen.hidden) status.textContent = '正在重新檢查連線…';
-  button.disabled = true;
-
-  try {
-    const checkUrl = new URL('./index.html', document.baseURI);
-    checkUrl.searchParams.set('connectivity', String(Date.now()));
-    const response = await fetch(checkUrl, {
-      method: 'HEAD',
-      cache: 'no-store',
-      credentials: 'omit',
-      signal: controller.signal,
-    });
-    if (!response.ok) throw Object.assign(new Error('Connectivity check failed'),{supportCode:'SYS-NET-010'});
-    if (currentCheck === checkSequence) {
-      const needsRecoveryReload = document.body.classList.contains('is-offline') && !hasConfirmedOnline;
-      hasConfirmedOnline = true;
-      if (needsRecoveryReload) location.reload();
-      else applyConnectivityState(true, screen);
-    }
-  } catch(error) {
-    if (currentCheck === checkSequence) {
-      applyConnectivityState(false, screen,!navigator.onLine?'SYS-NET-001':error.supportCode||(controller.signal.aborted?'SYS-NET-012':'SYS-NET-011'));
-      status.textContent = '仍然無法連線，系統會自動繼續嘗試。';
-    }
-  } finally {
-    clearTimeout(timeout);
-    checking = false;
-    button.disabled = false;
-  }
-}
-
-export function initConnectivityGuard(version='') {
-  const screen = createOfflineScreen(version);
-  const verify = () => probeConnection(screen);
-
-  screen.querySelector('#offline-retry').addEventListener('click', verify);
-  window.addEventListener('offline', () => applyConnectivityState(false, screen));
-  window.addEventListener('online', verify);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') verify();
-  });
-
-  if (!navigator.onLine) applyConnectivityState(false, screen);
-  else setTimeout(verify, INITIAL_CHECK_DELAY_MS);
-  setInterval(verify, CHECK_INTERVAL_MS);
+export function initConnectivityGuard(_version='',{probe=probeWebsite,initialDelayMs=3000,intervalMs=60000}={}){
+ let active=null,timer=null,disposed=false;
+ const schedule=()=>{clearTimeout(timer);if(!disposed&&document.visibilityState!=='hidden')timer=setTimeout(verify,initialDelayMs);};
+ const verify=async()=>{
+  if(disposed||active||document.visibilityState==='hidden')return;
+  const controller=new AbortController();active=controller;
+  try{await probe({signal:controller.signal});}
+  catch(error){if(!disposed&&!controller.signal.aborted&&document.visibilityState!=='hidden')reportSystemError(error.supportCode?error:systemError('SYS-NET-011'));}
+  finally{if(active===controller)active=null;}
+ };
+ const visibility=()=>{
+  if(document.visibilityState==='hidden'){clearTimeout(timer);active?.abort();active=null;}
+  else schedule();
+ };
+ window.addEventListener('offline',schedule);window.addEventListener('online',schedule);
+ document.addEventListener('visibilitychange',visibility);
+ schedule();const interval=setInterval(verify,intervalMs);
+ return ()=>{disposed=true;clearTimeout(timer);clearInterval(interval);active?.abort();window.removeEventListener('offline',schedule);window.removeEventListener('online',schedule);document.removeEventListener('visibilitychange',visibility);};
 }

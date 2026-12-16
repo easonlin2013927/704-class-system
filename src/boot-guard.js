@@ -2,7 +2,7 @@ import {errorCard,errorPageStyle,systemError} from './system-errors.js';
 import {bindErrorReport} from './error-report-client.js';
 function show(code){
  if(!document.body){document.addEventListener('DOMContentLoaded',()=>show(code),{once:true});return;}
- if(window.__704SystemReady){window.dispatchEvent(new CustomEvent('system-failure',{detail:systemError(code)}));return;}
+ if(window.__704SystemReady){window.dispatchEvent(new CustomEvent('system-failure',{detail:Object.assign(systemError(code),{localOnly:true})}));return;}
  if(document.getElementById('system-error-screen'))return;
  const style=document.createElement('style');style.textContent=errorPageStyle;document.head.append(style);
  const screen=document.createElement('section');screen.id='system-error-screen';screen.className='system-error-screen';screen.setAttribute('role','alert');
