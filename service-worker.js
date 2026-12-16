@@ -36,6 +36,11 @@ self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)));
+    try {
+      const subscription=await self.registration.pushManager?.getSubscription();
+      if(subscription)await subscription.unsubscribe();
+      for(const notification of await self.registration.getNotifications?.()||[])notification.close();
+    } catch {}
     await self.clients.claim();
   })());
 });
@@ -90,20 +95,4 @@ self.addEventListener('fetch', event => {
     }
     return response;
   })());
-});
-
-self.addEventListener('push', event => {
-  let data = {};
-  try { data = event.data?.json() || {}; } catch {}
-  event.waitUntil(self.registration.showNotification(data.title || '704班級系統', {
-    body: data.body || '你有一則新的班級通知',
-    icon: './src/icon-192.png',
-    badge: './src/icon-192.png',
-    data: { url: data.url || './', version: APP_VERSION }
-  }));
-});
-
-self.addEventListener('notificationclick', event => {
-  event.notification.close();
-  event.waitUntil(self.clients.openWindow(new URL(event.notification.data?.url || './', self.location.href).href));
 });

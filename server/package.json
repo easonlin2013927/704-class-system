@@ -1,7 +1,7 @@
 {
   "name": "704-api",
   "private": true,
-  "version": "0.52.4",
+  "version": "0.53.0",
   "type": "module",
   "scripts": {
     "start": "node index.mjs",
@@ -10,7 +10,6 @@
   "dependencies": {
     "nodemailer": "10.3.1",
     "pg": "8.16.3",
-    "tar-stream": "3.3.0",
-    "web-push": "3.6.7"
+    "tar-stream": "3.3.0"
   }
 }

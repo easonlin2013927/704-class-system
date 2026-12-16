@@ -49,6 +49,11 @@ export function setMotionBusy(button,value){
 export function initUIMotion(root=document){
  if(instances.has(root))return instances.get(root);
  const seen=new WeakSet(),snapshots=new WeakMap(),keys=new Map(),running=new Set();
+ const initiated=new WeakSet();
+ const rememberAction=button=>{if(button&&!button.disabled){initiated.add(button);setTimeout(()=>initiated.delete(button),0);}};
+ const onClick=event=>rememberAction(event.target?.closest?.('button'));
+ const onSubmit=event=>rememberAction(event.submitter);
+ root.addEventListener('click',onClick,true);root.addEventListener('submit',onSubmit,true);
  const track=animation=>{if(animation){running.add(animation);animation.finished.then(()=>running.delete(animation),()=>running.delete(animation));}};
  const allowed=node=>node instanceof Element&&!node.closest(excluded);
  const keyFor=node=>{
@@ -104,7 +109,7 @@ export function initUIMotion(root=document){
    }else if(record.attributeName==='data-video-entrance'&&!target.hasAttribute('data-video-entrance')){
     scan(target,batch);
    }else if(record.attributeName==='disabled'&&target.matches('button')){
-    if(target.disabled&&target.hasAttribute('data-motion-ready')&&(target.type==='submit'||target.closest('form')))setMotionBusy(target,true);
+    if(target.disabled&&initiated.has(target)&&!target.hasAttribute('data-motion-managed')&&target.hasAttribute('data-motion-ready')&&(target.type==='submit'||target.closest('form')))setMotionBusy(target,true);
     else if(!target.disabled){setMotionBusy(target,false);target.dataset.motionReady='';}
     const search=target.closest('form')?.querySelector('input[name="q"],input[type="search"]');
     if(search){const shell=search.closest('label')||search.parentElement;shell.setAttribute('data-motion-search','');shell.setAttribute('aria-busy',String(target.disabled));}
@@ -134,6 +139,6 @@ export function initUIMotion(root=document){
  const onInput=event=>{const field=event.target;if(invalidFields.has(field)&&field.validity.valid){field.removeAttribute('aria-invalid');invalidFields.delete(field);}};
  root.addEventListener('invalid',onInvalid,true);root.addEventListener('input',onInput);
  media.addEventListener('change',onPreference);
- const cleanup=()=>{observer.disconnect();cancel();root.removeEventListener('change',onChange);root.removeEventListener('invalid',onInvalid,true);root.removeEventListener('input',onInput);media.removeEventListener('change',onPreference);instances.delete(root);};
+ const cleanup=()=>{observer.disconnect();cancel();root.removeEventListener('click',onClick,true);root.removeEventListener('submit',onSubmit,true);root.removeEventListener('change',onChange);root.removeEventListener('invalid',onInvalid,true);root.removeEventListener('input',onInput);media.removeEventListener('change',onPreference);instances.delete(root);};
  instances.set(root,cleanup);return cleanup;
 }

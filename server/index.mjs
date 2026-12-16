@@ -1,5 +1,5 @@
 import {uploadLimitsSchema} from './upload-limits.mjs';
-import {migrateFullBackup,ticketStatus,setRecoveryRefresh,cleanupRestoreUploads} from './full-backup.mjs';
+import {migrateFullBackup,ticketStatus,cleanupRestoreUploads} from './full-backup.mjs';
 import {recoveryBusy,trackRequest,runBackground} from './recovery-gate.mjs';
 import {createMaintenance,maintenanceSchema} from './maintenance.mjs';
 import {limitLogin,loginSource} from './login-limits.mjs';
@@ -10,8 +10,9 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { db, migrate } from "./db.mjs";
 import { verify, digest, hash } from "./password.mjs";
 import { migrateSchool, schoolRoutes } from "./school.mjs";
-import webpush from "web-push";
-import {migrateBroadcast,createBroadcast,getBroadcast,processBroadcasts} from './broadcast.mjs';
+import {disableDeviceNotifications,isDeviceNotificationPath,deviceNotificationsMessage} from "./device-notifications.mjs";
+import {createMaintenanceNotices} from "./maintenance-notices.mjs";
+import {migrateBroadcast} from './broadcast.mjs';
 import {migrateMail,mailAddress,mailStatus} from './mail.mjs';
 import {migrateMailboxes,listMailboxes,createMailbox,updateMailbox,deleteMailbox} from './mailboxes.mjs';
 import {migrateMailDeliveries,processMultiMail} from './multi-mail-worker.mjs';
@@ -31,6 +32,7 @@ const recaptcha=createRecaptcha();
 const accountEmail=createAccountEmail(db);
 const classroom=createClassroom(db);
 const maintenance=createMaintenance(db);
+const maintenanceNotices=createMaintenanceNotices(db);
 const categories = new Set(["important","academic","activity","general"]);
 const themes=new Set(["dark","light","ocean","forest","rose","amber","midnight","slate","notebook","lavender","brick","teal","mono","liquid-glass"]);
 function profile(account){return {id:account.id,role:account.role,display_name:account.display_name,must_change_password:account.must_change_password,must_add_email:account.must_add_email,must_change_email:account.must_change_email,nickname:account.nickname,theme:account.theme,avatar_url:account.avatar_url,wallpaper_url:account.wallpaper_url};}
@@ -68,16 +70,8 @@ await classroom.migrate();
 await migrateSystemCenter();
 await migrateFullBackup();
 await migrateFirebaseAuth(db);
-const generatedPushKeys=webpush.generateVAPIDKeys();
-await db.query('insert into school_push_keys(id,public_key,private_key) values(1,$1,$2) on conflict(id) do nothing',[generatedPushKeys.publicKey,generatedPushKeys.privateKey]);
-const pushKeys=(await db.query('select public_key,private_key from school_push_keys where id=1')).rows[0];
-webpush.setVapidDetails('mailto:admin@example.com',pushKeys.public_key,pushKeys.private_key);
-setRecoveryRefresh(async()=>{const keys=(await db.query('select public_key,private_key from school_push_keys where id=1')).rows[0];if(keys)webpush.setVapidDetails('mailto:admin@example.com',keys.public_key,keys.private_key);});
+await disableDeviceNotifications(db);
 function recoveryInterval(action,ms){return setInterval(()=>runBackground(action).catch(()=>console.error('Background operation temporarily unavailable')),ms);}
-let pushBusy=false;
-const pushTimer=recoveryInterval(async()=>{if(pushBusy)return;pushBusy=true;try{const pending=await db.query("select n.id,n.title,s.endpoint,s.subscription,a.role from school_notifications n join accounts704 a on a.id=n.account_id join school_push_subscriptions s on s.account_id=n.account_id and n.created_at>=s.created_at left join school_push_delivery d on d.notification_id=n.id and d.endpoint=s.endpoint left join school_notification_settings ns on ns.account_id=n.account_id cross join school_notification_gate ng where ng.id=1 and ng.external_enabled and n.external_allowed and d.notification_id is null and n.kind<>'points' and case n.kind when 'announcements' then coalesce(ns.announcements,true) when 'homework' then coalesce(ns.homework,true) when 'points' then coalesce(ns.points,true) when 'feedback' then coalesce(ns.feedback,true) else true end order by n.id limit 25");for(const item of pending.rows){try{await webpush.sendNotification(item.subscription,JSON.stringify({title:'704班級系統',body:item.title,url:item.role==='student'?'./?app=student#/student/login':item.role==='admin'?'./#/admin/login':item.role==='assistant'?'./?app=assistant#/assistant/login':'./?app=teacher#/teacher/login'}));await db.query('insert into school_push_delivery(notification_id,endpoint) values($1,$2) on conflict do nothing',[item.id,item.endpoint]);}catch(error){if(error.statusCode===404||error.statusCode===410)await db.query('delete from school_push_subscriptions where endpoint=$1',[item.endpoint]);}}}catch{console.error('Push delivery temporarily unavailable');}finally{pushBusy=false;}},15000);
-pushTimer.unref();
-const broadcastTimer=recoveryInterval(processBroadcasts,3000);broadcastTimer.unref();
 const mailTimer=recoveryInterval(processMultiMail,15000);mailTimer.unref();
 let chatNoticeBusy=false;
 const chatNoticeTimer=recoveryInterval(async()=>{if(chatNoticeBusy)return;chatNoticeBusy=true;try{await classroom.scheduleChat();}catch{console.error('Chat notice scheduling unavailable');}finally{chatNoticeBusy=false;}},15000);chatNoticeTimer.unref();
@@ -103,6 +97,7 @@ const server = createServer(async (req,res) => {
  if (req.headers.origin && req.headers.origin !== origin) fail(403,"來源不被允許");
  if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
  const path = new URL(req.url,"http://localhost").pathname;
+ if(isDeviceNotificationPath(path))fail(410,deviceNotificationsMessage);
  const restoreStatus=path.match(/^\/school\/restore-jobs\/([a-f0-9-]{36})$/i);
  if(req.method==='GET'&&restoreStatus){const status=await ticketStatus(restoreStatus[1],req.headers['x-704-restore-token']);if(!status)fail(403,'沒有查看此還原工作的權限');return send(200,status);}
  const backupPoll=req.method==='GET'&&/^\/school\/backups\/[a-f0-9-]{36}$/i.test(path);
@@ -210,15 +205,10 @@ const server = createServer(async (req,res) => {
   if(path==='/school/mail-test-latest'&&req.method==='GET'){if(!user.permissions.site_settings)fail(403,'此帳號沒有網站設定權限');return send(200,await latestMailTest({...user,role:'admin'}));}
  const mailTestMatch=path.match(/^\/school\/mail-tests\/([0-9a-f-]{36})$/i);
   if(mailTestMatch&&req.method==='GET'){if(!user.permissions.site_settings)fail(403,'此帳號沒有網站設定權限');return send(200,await getMailTest({...user,role:'admin'},mailTestMatch[1]));}
-  if(path==='/school/broadcasts'&&req.method==='POST'){
-   if(!user.permissions.broadcast)fail(403,'此帳號沒有發送全員通知的權限');const b=await body(req),job=await createBroadcast({...user,role:'admin'},b.message);
-   await db.query("insert into school_notifications(account_id,kind,title,external_allowed) select a.id,'broadcast',$1,false from accounts704 a cross join school_notification_gate g where g.id=1 and g.external_enabled and not a.disabled",[b.message.trim()]);
-   await db.query("update broadcast_targets t set status='disabled',reason='使用者已關閉全員通知',subscription=null,updated_at=now() where t.job_id=$1 and exists(select 1 from school_notification_settings s where s.account_id=t.account_id and not s.broadcast)",[job.id]);
-   return send(202,job);
-  }
-  if(path==='/school/broadcast-latest'&&req.method==='GET'){if(!user.permissions.broadcast)fail(403,'此帳號沒有全員通知權限');return send(200,await getBroadcast({...user,role:'admin'},'latest'));}
- const broadcastMatch=path.match(/^\/school\/broadcasts\/(latest|[0-9a-f-]{36})$/i);
-  if(broadcastMatch&&req.method==='GET'){if(!user.permissions.broadcast)fail(403,'此帳號沒有全員通知權限');return send(200,await getBroadcast({...user,role:'admin'},broadcastMatch[1]));}
+ if(path==='/school/maintenance-notices'){
+  if(req.method==='GET')return send(200,await maintenanceNotices.status(user));
+  if(req.method==='POST')return send(202,await maintenanceNotices.create(user,(await body(req)).schedule));
+ }
  if(path==="/school/wallpaper"&&req.method==="PUT"){
  const value=await body(req),image=value.wallpaper_url;
  if(typeof image!=="string"||image.length>210000||!(image===''||/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(image)))fail(400,"桌布格式錯誤或檔案過大");

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {proxyRequest} from './proxy.mjs';
+import {boundedOperation} from './operations.mjs';
 const base='https://example.workers.dev',origin='https://easonlin2013927.github.io';
 const plan={enabled:true,active:true,upcoming:false,startsAt:new Date(Date.now()-60000).toISOString(),endsAt:new Date(Date.now()+60000).toISOString(),reason:'更新主機'};
 const env={OPERATIONS_BRIDGE_TOKEN:'test-bridge-only',OPERATIONS_SERVICE:{fetch:async request=>{
@@ -9,6 +10,23 @@ const env={OPERATIONS_BRIDGE_TOKEN:'test-bridge-only',OPERATIONS_SERVICE:{fetch:
 }}};
 const request=(path,method='GET',value)=>new Request(base+path,{method,headers:{Origin:origin,Authorization:'Bearer session','Content-Type':'application/json'},...(value?{body:JSON.stringify(value)}:{})});
 const json=value=>Response.json(value);
+test('maintenance notices use the saved schedule, authenticate admins and return queue acceptance',async()=>{
+ let calls=0;
+ const response=await proxyRequest(request('/settings/operations/maintenance-notice','POST',{schedule:{reason:'unsaved'}}),{env,fetchUpstream:async(url,options)=>{
+  if(url.endsWith('/me'))return json({role:'admin'});
+  assert.ok(url.endsWith('/school/maintenance-notices'));assert.equal(options.method,'POST');assert.deepEqual(JSON.parse(options.body).schedule,plan);calls++;
+  return Response.json({accounts:2,mailboxes:3,reused:false},{status:202});
+ }});
+ assert.equal(response.status,202);assert.equal((await response.json()).mailboxes,3);assert.equal(calls,1);
+ const failed=await proxyRequest(request('/settings/operations/maintenance-notice','POST'),{env,fetchUpstream:async url=>url.endsWith('/me')?json({role:'admin'}):new Response('<html>Cloudflare</html>',{status:502})});
+ assert.equal(failed.status,409);assert.doesNotMatch(await failed.text(),/Cloudflare|<html>/);
+});
+test('retired device routes do not touch the API and operation deadlines abort hung bindings',async()=>{
+ for(const path of ['/school/push-key','/school/push-subscription','/school/broadcast-latest','/school/broadcasts']){
+  const response=await proxyRequest(request(path),{env,fetchUpstream:()=>{throw Error('must not call API');}});assert.equal(response.status,410);
+ }
+ let signal;await assert.rejects(boundedOperation(value=>{signal=value;return new Promise(()=>{});},5),/timeout/i);assert.equal(signal.aborted,true);
+});
 test('planned maintenance denies non-admin password/provider login before touching the API and keeps banner available during downtime',async()=>{
  for(const portal of ['student','teacher','assistant'])for(const path of ['/login','/auth/firebase']){
   const response=await proxyRequest(request(path,'POST',{portal}),{env,fetchUpstream:()=>{throw Error('must not authenticate');}});

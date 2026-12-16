@@ -21,6 +21,10 @@ try{
  const admin=randomUUID(),teacher=randomUUID(),session=randomBytes(32).toString('hex'),teacherToken=randomBytes(32).toString('hex');
  for(const [id,role,email,name] of [[admin,'admin','admin@fixture.invalid','備份管理員'],[teacher,'teacher','teacher@fixture.invalid','教師']])await db.query('insert into accounts704(id,role,email,display_name,password_hash,must_change_password,must_add_email,must_change_email) values($1,$2,$3,$4,$5,false,false,null)',[id,role,email,name,await hash(adminPassword)]);
  await db.query("insert into sessions704(token_hash,account_id,expires_at) values($1,$2,now()+interval '1 hour'),($3,$4,now()+interval '1 hour')",[digest(session),admin,digest(teacherToken),teacher]);
+ for(const path of ['/school/push-key','/school/push-subscription','/school/broadcasts','/school/broadcast-latest'])assert.equal((await call(path,{token:session})).response.status,410);
+ assert.equal((await call('/school/maintenance-notices',{token:teacherToken})).response.status,403);
+ const noticeStatus=await call('/school/maintenance-notices',{token:session});assert.equal(noticeStatus.response.status,200);assert.equal(noticeStatus.data.mailConfigured,false);
+ assert.equal((await call('/school/maintenance-notices',{method:'POST',token:session,body:{}})).response.status,409);
  const fileId=randomUUID(),fileKey=randomUUID(),bytes=Buffer.from([0,10,13,128,255]);await writeFile(join(root,fileKey),bytes);
  await db.query("insert into school_profile_files(id,account_id,kind,mime_type,declared_size,storage_key,uploaded_size,complete) values($1,$2,'avatar','image/png',5,$3,5,true)",[fileId,admin,fileKey]);
  assert.equal((await call('/school/backups',{method:'POST',token:teacherToken,body:{backup_password:password}})).response.status,403);

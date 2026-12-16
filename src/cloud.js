@@ -64,9 +64,9 @@ export const cloud = {
     }catch(error){await accessReady;throw error;}
   },
   authConfig(){return request('/public/auth-config');},
-  operationsSettings(){return request('/settings/operations');},
+  operationsSettings(options={}){return request('/settings/operations',{signal:options.signal});},
   saveOperations(value){return request('/settings/operations',{method:'PUT',body:JSON.stringify(value)});},
-  operationsAction(action){if(!['test-email','retry-notifications','check'].includes(action))throw Error('不支援此操作');return request('/settings/operations/'+action,{method:'POST',body:'{}'});},
+  operationsAction(action,options={}){if(!['test-email','maintenance-notice','retry-notifications','check'].includes(action))throw Error('不支援此操作');return request('/settings/operations/'+action,{method:'POST',body:'{}',signal:options.signal});},
   maintenanceSettings(){return request('/settings/maintenance');},
   saveMaintenance(enabled){return request('/settings/maintenance',{method:'PUT',body:JSON.stringify({enabled})});},
   providers(){return request('/account/providers');},

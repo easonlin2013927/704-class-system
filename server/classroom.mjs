@@ -113,6 +113,12 @@ export function createClassroom(db){
 export async function prepareClassMail(db,row){
  const gate=(await db.query('select g.external_enabled,a.disabled from school_notification_gate g join accounts704 a on a.id=$1 where g.id=1',[row.account_id])).rows[0];
  if(!gate?.external_enabled||gate.disabled)return null;
+ if(row.kind==='maintenance'){
+  if((await db.query('select broadcast from school_notification_settings where account_id=$1',[row.account_id])).rows[0]?.broadcast===false)return null;
+  let notice;try{notice=JSON.parse(row.title);}catch{return null;}
+  if(notice.mode==='schedule'&&Date.parse(notice.endsAt)<=Date.now())return null;
+  if(notice.mode==='manual'){const manual=(await db.query('select enabled,updated_at from system_maintenance704 where id=1')).rows[0];if(!manual?.enabled||new Date(manual.updated_at).toISOString()!==notice.manualUpdatedAt)return null;}
+ }
  if(row.kind==='offline-chat'&&row.chat_message_id){
   const message=(await db.query(`select m.*,sm.last_read_at,${presenceSql()} status,coalesce(s.chat,true) enabled from school_messages m join school_members sm on sm.room_id=m.room_id and sm.account_id=$2 left join school_presence p on p.account_id=sm.account_id left join school_notification_settings s on s.account_id=sm.account_id where m.id=$1`,[row.chat_message_id,row.account_id])).rows[0];
   if(!message||message.deleted||message.uploads_pending||!message.enabled||message.status==='online'||(message.last_read_at&&new Date(message.last_read_at)>=new Date(message.created_at)))return null;
