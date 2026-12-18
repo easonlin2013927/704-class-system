@@ -9,7 +9,7 @@ function diagnostic(value){
 
 function failure(diag){
  const code=String(diag.code||''),smtp=Number(diag.smtp),enhanced=String(diag.enhanced||'');
- if(code==='EAUTH'||[534,535].includes(smtp)||enhanced==='5.7.8')return ['寄件帳號驗證遭拒。','請管理員檢查所選寄件服務的帳號及 API Key／應用程式密碼，更新後再測試。'];
+ if(code==='EAUTH'||[534,535].includes(smtp)||enhanced==='5.7.8')return ['寄件帳號驗證遭拒。','請管理員檢查所選寄件服務的 SMTP Login、SMTP key／API Key／應用程式密碼，更新後再測試；Brevo SMTP key 與 API Key 不同。'];
  if(diag.hint==='daily_limit')return ['寄件服務回報每日寄信額度已達上限。','等待寄件服務額度恢復；其上限可能不同於系統目前設定的寄送限制，請避免重複建立測試。'];
  if(diag.hint==='recipient_limit')return ['寄件服務回報收件者數量或新收件者限制。','依下方寄件服務回應確認限制與解除時間；這不代表收件者封鎖郵件，請避免重複群寄。'];
  if(enhanced==='5.1.1')return ['收件服務回報信箱不存在（5.1.1）。','確認收件信箱拼字及是否仍有效；請管理員修正或改用另一個已驗證信箱。'];

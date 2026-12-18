@@ -55,7 +55,7 @@ if ! grep -q '^FIREBASE_API_KEY=.' "$ENV_FILE"; then
 fi
 docker build -t "$IMAGE" "$RELEASE_DIR/server"
 docker create --name "$TEST" --network "$VALIDATION_NETWORK" --restart no \
-  --env-file "$VALIDATION_ENV_FILE" --env MAIL_DELIVERY_DISABLED=true --env AGENTMAIL_API_KEY= --env MAIL_GMAIL_USER= --env MAIL_GMAIL_APP_PASSWORD= \
+  --env-file "$VALIDATION_ENV_FILE" --env MAIL_DELIVERY_DISABLED=true --env AGENTMAIL_API_KEY= --env BREVO_SMTP_KEY= --env MAIL_GMAIL_USER= --env MAIL_GMAIL_APP_PASSWORD= \
   --env CHAT_UPLOAD_DIR=/data/chat-files --mount 'type=volume,destination=/data/chat-files' "$IMAGE"
 trap 'docker rm -fv "$TEST" >/dev/null 2>&1 || true; rm -rf -- "$RELEASE_DIR"' EXIT
 docker start "$TEST"

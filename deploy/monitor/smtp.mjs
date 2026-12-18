@@ -10,8 +10,8 @@ function mimeSubject(value){
  if(chunk)chunks.push(chunk);
  return chunks.map(value=>`=?UTF-8?B?${b64(value)}?=`).join('\r\n ');
 }
-export async function sendGmail(socket,{user,password,to},{subject,text,messageId=crypto.randomUUID()},{timeoutMs=15000}={}){
- if(!email(user)||!email(to)||typeof password!=='string'||!password.trim()){socket.close().catch(()=>{});throw failure('SMTP_NOT_CONFIGURED');}
+export async function sendGmail(socket,{user,authUser=user,password,to},{subject,text,messageId=crypto.randomUUID()},{timeoutMs=15000}={}){
+ if(!email(user)||!email(authUser)||!email(to)||typeof password!=='string'||!password.trim()){socket.close().catch(()=>{});throw failure('SMTP_NOT_CONFIGURED');}
  let reader,writer,buffer='',accepted=false;
  socket.closed?.catch(()=>{});
  const run=async()=>{
@@ -30,7 +30,7 @@ export async function sendGmail(socket,{user,password,to},{subject,text,messageI
    }
   };
   const command=async(value,code)=>{await writer.write(encoder.encode(value+'\r\n'));await read(code);};
-  await read(220);await command('EHLO 704-system-monitor',250);await command('AUTH LOGIN',334);await command(b64(user),334);await command(b64(password.replace(/\s/g,'')),235);
+  await read(220);await command('EHLO 704-system-monitor',250);await command('AUTH LOGIN',334);await command(b64(authUser),334);await command(b64(password.replace(/\s/g,'')),235);
   await command(`MAIL FROM:<${user}>`,250);await command(`RCPT TO:<${to}>`,250);await command('DATA',354);
   const {html}=buildMail({kind:'system-monitor',title:JSON.stringify({subject,text})});
   const boundary='704-alternative-'+crypto.randomUUID();

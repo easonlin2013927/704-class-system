@@ -22,6 +22,8 @@ v0.54.1 統一[所有系統郵件的 HTML 版面](docs/wiki/Email-Templates.md)�
 
 v0.54.2 補上[寄件服務回應與有限次數重試](docs/wiki/Mail-Delivery-Diagnostics.md)，管理員可在測試郵件頁與 Excel 查看遮蔽後的 SMTP 回應，避免只憑 550／5.7.1 誤判收件單位擋信。
 
+v0.55.0 支援 [Brevo SMTP 寄件](docs/wiki/Brevo-Setup.md)，分開處理 SMTP Login 與已驗證 From 地址，並提供 Windows 安全設定工具。完成帳號啟用、寄件驗證與主機／監測 Secret 設定後才會切換服務。
+
 ## 介面與操作提示
 
 預設採用黑白線條介面，仍可在「設定 → 個人化」選擇其他主題。共用元件採短動畫，並遵守裝置的「減少動畫」設定；設計參考與來源見 [介面來源說明](docs/ui-sources.md)。

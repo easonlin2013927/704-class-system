@@ -15,6 +15,12 @@ function socketFixture({rejectAuth=false,stall=false,failQuit=false}={}){
  return {commands,opened:Promise.resolve(),closed:Promise.resolve(),readable,writable,close:async()=>{if(!closed){closed=true;try{input.close();}catch{}}}};
 }
 const config={user:'monitor@example.com',to:'admin@example.com',password:'test-only-secret'};
+test('Brevo SMTP authenticates with its technical login while keeping verified From and envelope addresses',async()=>{
+ const socket=socketFixture();await sendGmail(socket,{...config,authUser:'12345@smtp-brevo.com'},{subject:'fixture',text:'body'});
+ assert.equal(socket.commands[2],Buffer.from('12345@smtp-brevo.com').toString('base64')+'\r\n');
+ assert.equal(socket.commands[4],'MAIL FROM:<monitor@example.com>\r\n');
+ assert.match(socket.commands[7],/<monitor@example.com>/);assert.doesNotMatch(socket.commands[7],/12345@smtp-brevo.com/);
+});
 function alternatives(wire){
  const boundary=wire.match(/multipart\/alternative; boundary="([^"]+)"/)?.[1];assert.ok(boundary);
  return Object.fromEntries(wire.split('--'+boundary).slice(1,-1).map(part=>{const [headers,...body]=part.split('\r\n\r\n');assert.match(headers,/Content-Transfer-Encoding: base64/);const kind=headers.match(/Content-Type: text\/(plain|html)/)?.[1];return [kind,Buffer.from(body.join('\r\n\r\n').trim(),'base64').toString('utf8')];}));

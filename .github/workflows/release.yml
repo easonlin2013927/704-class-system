@@ -58,6 +58,8 @@ jobs:
           $tokens = $null; $parseErrors = $null
           [void][Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'deploy/backup/Set-704AgentMailKey.ps1'), [ref]$tokens, [ref]$parseErrors)
           if ($parseErrors.Count -gt 0) { throw 'AGENTMAIL_SETUP_PARSE_FAILED' }
+          [void][Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'deploy/backup/Set-704BrevoSmtp.ps1'), [ref]$tokens, [ref]$parseErrors)
+          if ($parseErrors.Count -gt 0) { throw 'BREVO_SETUP_PARSE_FAILED' }
           $restic = & .\deploy\backup\Get-704Restic.ps1
           & .\scripts\Test-704Backup.ps1 -ResticExe $restic
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -81,6 +83,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.54.2 >/dev/null 2>&1; then
-            gh release create v0.54.2 --target "$GITHUB_SHA" --title "v0.54.2 寄信拒絕原因與重試上限" --notes-file deploy/RELEASE.md 704-source.tar
+          if ! gh release view v0.55.0 >/dev/null 2>&1; then
+            gh release create v0.55.0 --target "$GITHUB_SHA" --title "v0.55.0 Brevo SMTP 寄件" --notes-file deploy/RELEASE.md 704-source.tar
           fi

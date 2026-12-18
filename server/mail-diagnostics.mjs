@@ -1,6 +1,6 @@
 function safeResponse(value,env){
  let text=String(value||'').slice(0,8000);
- for(const [name,secret] of Object.entries(env))if(/PASSWORD|SECRET|TOKEN|API_KEY|APP_PASSWORD/i.test(name)&&typeof secret==='string'&&secret.length>=4)text=text.split(secret).join('[redacted]');
+ for(const [name,secret] of Object.entries(env))if(/PASSWORD|SECRET|TOKEN|API_KEY|SMTP_KEY|APP_PASSWORD/i.test(name)&&typeof secret==='string'&&secret.length>=4)text=text.split(secret).join('[redacted]');
  return text.replace(/https?:\/\/\S+/gi,'[link]').replace(/[\w.!#$%&'*+/=?^`{|}~-]+@[\w.-]+/g,'[email]')
  .replace(/\b(?:password|passwd|token|api[_ -]?key|secret|authorization)\s*[:=]\s*[^\s;,]+/gi,'[redacted]')
  .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[ip]')

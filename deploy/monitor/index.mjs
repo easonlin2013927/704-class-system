@@ -8,7 +8,7 @@ async function mail(env,event){
  if(!mailReady(env))throw Object.assign(new Error('SMTP_NOT_CONFIGURED'),{code:'SMTP_NOT_CONFIGURED'});
  const settings=mailSettings(env,true);
  const socket=connect({hostname:settings.host,port:465},{secureTransport:'on',allowHalfOpen:false});
- return sendGmail(socket,{user:settings.user,password:settings.password,to:env.MONITOR_EMAIL_TO},event);
+ return sendGmail(socket,{user:settings.user,authUser:settings.authUser,password:settings.password,to:env.MONITOR_EMAIL_TO},event);
 }
 export class OperationsControl{
  constructor(state,env){this.state=state;this.env=env;}
