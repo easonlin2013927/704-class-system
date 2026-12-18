@@ -1,3 +1,4 @@
+import {mailSettings} from './mail-provider.mjs';
 import { createReadStream } from 'node:fs';
 import { mkdir, rm, stat, statfs } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
@@ -36,7 +37,7 @@ export async function healthCenter(){
    (select count(*)::int from school_notifications where read_at is null) unread_notifications`),
   db.query("select id,file_name,size_bytes,table_count,row_count,status,error,created_at,completed_at from system_backups704 order by created_at desc limit 1"),storage()
  ]);
- return {backup_features:{format:2,restore:true,max_bytes:8*1024**3},status:'ok',checked_at:new Date().toISOString(),api:{host:hostname(),platform:`${platform()} / ${arch()}`,cpu:`${cpus()[0]?.model||'CPU'} / ${cpus().length} 核心`,memory_used:totalmem()-freemem(),memory_total:totalmem(),uptime_seconds:Math.floor(uptime())},database:{status:'ok',latency_ms:latency,size_bytes:Number(size.rows[0].bytes),connections:connections.rows[0]},counts:counts.rows[0],storage:disk,latest_backup:latest.rows[0]||null,services:{email_configured:Boolean(process.env.MAIL_GMAIL_USER&&process.env.MAIL_GMAIL_APP_PASSWORD),public_api_url:process.env.PUBLIC_API_URL||'',external_notifications:(await db.query('select external_enabled from school_notification_gate where id=1')).rows[0]?.external_enabled??true}};
+ return {backup_features:{format:2,restore:true,max_bytes:8*1024**3},status:'ok',checked_at:new Date().toISOString(),api:{host:hostname(),platform:`${platform()} / ${arch()}`,cpu:`${cpus()[0]?.model||'CPU'} / ${cpus().length} 核心`,memory_used:totalmem()-freemem(),memory_total:totalmem(),uptime_seconds:Math.floor(uptime())},database:{status:'ok',latency_ms:latency,size_bytes:Number(size.rows[0].bytes),connections:connections.rows[0]},counts:counts.rows[0],storage:disk,latest_backup:latest.rows[0]||null,services:{email_configured:mailSettings(process.env).available,public_api_url:process.env.PUBLIC_API_URL||'',external_notifications:(await db.query('select external_enabled from school_notification_gate where id=1')).rows[0]?.external_enabled??true}};
 }
 
 export const createBackup=startFullBackup;

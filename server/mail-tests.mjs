@@ -1,3 +1,4 @@
+import {mailSettings} from './mail-provider.mjs';
 import {randomUUID} from 'node:crypto';
 import {db} from './db.mjs';
 const allowed=user=>{if(user.role!=='admin')throw Object.assign(Error('僅限管理員'),{status:403});};
@@ -17,5 +18,5 @@ export async function getMailTest(user,id){
  select sent_at from school_mail_deliveries where sent_at>now()-interval '24 hours'
  union all select sent_at from school_mail_queue where kind='verification' and sent_at>now()-interval '24 hours') recent`)).rows[0];
  return {...job,rows,reported_at:new Date().toISOString(),external_enabled:gate?.external_enabled,gate_updated_at:gate?.updated_at,
- sender_configured:Boolean(process.env.MAIL_GMAIL_USER&&process.env.MAIL_GMAIL_APP_PASSWORD),sent_last_24h:Number(quota.total),daily_limit:400,quota_available_at:quota.available_at};
+ sender_configured:mailSettings(process.env).available,sent_last_24h:Number(quota.total),daily_limit:mailSettings(process.env).dailyLimit,quota_available_at:quota.available_at};
 }

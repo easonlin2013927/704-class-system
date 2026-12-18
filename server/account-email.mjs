@@ -1,3 +1,4 @@
+import {mailSettings} from './mail-provider.mjs';
 import {randomBytes,randomInt,randomUUID,timingSafeEqual} from 'node:crypto';
 import {digest,hash,verify} from './password.mjs';
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
@@ -46,7 +47,7 @@ export async function migrateAccountEmail(db){await db.query(`
 
 export function createAccountEmail(db,{env=process.env,actionUrl='https://easonlin2013927.github.io/704-class-system/auth-action/',schedule=task=>setImmediate(task)}={}){
  const dummyCodeHash=hash(randomBytes(32).toString('hex'));
- const configured=()=>{if(!env.MAIL_GMAIL_USER||!env.MAIL_GMAIL_APP_PASSWORD)fail(503,'寄件服務尚未設定，請聯絡管理員');};
+ const configured=()=>{if(!mailSettings(env).available)fail(503,'寄件服務尚未設定，請聯絡管理員');};
  async function transaction(action){const c=await db.connect();try{await c.query('begin');const result=await action(c);await c.query('commit');return result;}catch(error){await c.query('rollback').catch(()=>{});throw error;}finally{c.release();}}
  async function limited(key,max,seconds){const row=(await db.query(`insert into account_email_limits704(key) values($1) on conflict(key) do update set attempts=case when account_email_limits704.window_start<now()-($2::text||' seconds')::interval then 1 else account_email_limits704.attempts+1 end,window_start=case when account_email_limits704.window_start<now()-($2::text||' seconds')::interval then now() else account_email_limits704.window_start end returning attempts`,[digest(key),seconds])).rows[0];return row.attempts>max;}
  async function eligible(c,row){

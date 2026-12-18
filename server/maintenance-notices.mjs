@@ -1,3 +1,4 @@
+import {mailSettings} from './mail-provider.mjs';
 import {randomUUID} from 'node:crypto';
 const prefix='{"format":"704-maintenance-notice",';
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
@@ -11,7 +12,7 @@ export function maintenancePayload(schedule,manual,now=Date.now()){
  return {format:'704-maintenance-notice',version:1,mode:'manual',startsAt:null,endsAt:null,reason:'目前系統檢修中，請稍後再試。',manualUpdatedAt:new Date(manual.updated_at).toISOString()};
 }
 export function createMaintenanceNotices(db,{env=process.env}={}){
- const configured=()=>Boolean(env.MAIL_GMAIL_USER&&env.MAIL_GMAIL_APP_PASSWORD);
+ const configured=()=>mailSettings(env).available;
  const admin=user=>{if(user?.role!=='admin')fail(403,'只有管理員可以寄送檢修通知');};
  async function summary(client,id){
   const job=(await client.query('select id,created_at from broadcast_jobs where id=$1 and message like $2',[id,prefix+'%'])).rows[0];if(!job)return null;

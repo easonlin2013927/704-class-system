@@ -1,12 +1,14 @@
+import {mailSettings} from '../../server/mail-provider.mjs';
 import {connect} from 'cloudflare:sockets';
 import {TARGETS,initialConfig,validateSchedule,scheduleStatus,probeTarget,recordChecks,backupHeartbeat,deliverNext} from './control.mjs';
 import {sendGmail} from './smtp.mjs';
 const emptyState=()=>({services:{},queue:[],history:[],backup:null});
-const mailReady=env=>Boolean(env.MONITOR_GMAIL_USER&&env.MONITOR_GMAIL_PASSWORD&&env.MONITOR_EMAIL_TO);
+const mailReady=env=>Boolean(mailSettings(env,true).available&&env.MONITOR_EMAIL_TO);
 async function mail(env,event){
  if(!mailReady(env))throw Object.assign(new Error('SMTP_NOT_CONFIGURED'),{code:'SMTP_NOT_CONFIGURED'});
- const socket=connect({hostname:'smtp.gmail.com',port:465},{secureTransport:'on',allowHalfOpen:false});
- return sendGmail(socket,{user:env.MONITOR_GMAIL_USER,password:env.MONITOR_GMAIL_PASSWORD,to:env.MONITOR_EMAIL_TO},event);
+ const settings=mailSettings(env,true);
+ const socket=connect({hostname:settings.host,port:465},{secureTransport:'on',allowHalfOpen:false});
+ return sendGmail(socket,{user:settings.user,password:settings.password,to:env.MONITOR_EMAIL_TO},event);
 }
 export class OperationsControl{
  constructor(state,env){this.state=state;this.env=env;}
@@ -39,7 +41,7 @@ export class OperationsControl{
      if(testQuota.day===testDay&&testQuota.count>=5)return Response.json({message:'今日測試信已達五封上限'},{status:429});
      await this.state.storage.put('testQuota',{day:testDay,count:testQuota.day===testDay?testQuota.count+1:1});
      try{await mail(this.env,{subject:'704班級系統：外部監測測試',text:'這是外部監測服務的設定驗證信。主機故障與恢復通知將由這個獨立服務寄送。\nhttps://easonlin2013927.github.io/704-class-system/',messageId:crypto.randomUUID()});}
-     catch(error){return Response.json({message:error.code==='SMTP_AUTH_REJECTED'?'Gmail 寄件驗證失敗，請更新監測服務的應用程式密碼。':'測試信尚未被寄件服務接受，請稍後重試。',code:'MONITOR_TEST_FAILED'},{status:422});}
+     catch(error){return Response.json({message:error.code==='SMTP_AUTH_REJECTED'?'寄件驗證失敗，請更新監測服務的寄件憑證。':'測試信尚未被寄件服務接受，請稍後重試。',code:'MONITOR_TEST_FAILED'},{status:422});}
      return Response.json({ok:true,accepted:true});
     }
     if(path==='/admin/retry-notifications'){
