@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mailReport,reportTime} from './mail-status.js';
-import {mailFailure} from '../server/mail-diagnostics.mjs';
+import {mailFailure,mailRetry} from '../server/mail-diagnostics.mjs';
 import {exportMailTest} from './broadcast.js';
 import {mountMailTest} from './mail-test.js';
 import {cloud} from './cloud.js';
@@ -36,6 +36,26 @@ test('different real SMTP and network codes produce specific reasons and actions
  const reasons=new Set();for(const [error,expected] of errors){const report=mailReport({...row,last_error:mailFailure(error)},job);assert.match(report.reason,expected);assert.ok(report.advice.length>10);reasons.add(report.reason);assert.equal(report.poll,true);}
  assert.equal(reasons.size,errors.length);assert.match(mailReport({...row,last_error:'550'},job).reason,/舊紀錄不足/);
  assert.match(mailReport({...row,last_error:mailFailure({code:'EMESSAGE',responseCode:550,response:'550 5.7.1 Daily SMTP relay sending limit exceeded for this customer'})},job).reason,/每日寄信額度/);
+});
+
+test('provider response survives with private values removed and recipient limits are explicit',()=>{
+ const encoded=mailFailure({code:'EMESSAGE',responseCode:550,command:'DATA',response:'550 5.7.1 Recipient limit exceeded for pupil@example.com; token=fixture-secret; https://example.com/private?key=abc'},new Date(),{AGENTMAIL_API_KEY:'fixture-secret'});
+ const diag=JSON.parse(encoded);assert.equal(diag.hint,'recipient_limit');assert.match(diag.response,/Recipient limit exceeded/);
+ assert.doesNotMatch(encoded,/pupil@example.com|fixture-secret|https:\/\/example.com/);
+ const report=mailReport({...row,status:'failed',last_error:encoded},job);assert.match(report.reason,/新收件者|收件者數量/);assert.match(report.provider_response,/Recipient limit exceeded/);assert.equal(report.poll,false);
+});
+
+test('authentication replies are omitted and secret-bearing fields never become diagnostic text',()=>{
+ const diag=JSON.parse(mailFailure({code:'EAUTH',responseCode:535,command:'AUTH LOGIN',response:'535 5.7.8 password=private',message:'private'}));
+ assert.ok(!diag.response);assert.doesNotMatch(JSON.stringify(diag),/private/);
+});
+
+test('SMTP permanent rejection stops and temporary or quota errors have bounded retries',()=>{
+ assert.equal(mailRetry(mailFailure({responseCode:550,response:'550 5.7.1 blocked'}),1).status,'failed');
+ assert.deepEqual(mailRetry(mailFailure({responseCode:550,response:'550 Recipient limit exceeded'}),1),{status:'pending',delay:'1 hour'});
+ assert.deepEqual(mailRetry(mailFailure({responseCode:550,response:'550 Daily limit exceeded'}),1),{status:'pending',delay:'24 hours'});
+ for(const error of [{code:'ETIMEDOUT'},{responseCode:451},{responseCode:550,response:'Recipient limit exceeded'}])assert.equal(mailRetry(mailFailure(error),3).status,'failed');
+ assert.equal(mailRetry(mailFailure({code:'ETIMEDOUT'}),1).status,'pending');
 });
 
 async function workbook(blob){

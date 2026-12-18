@@ -35,3 +35,18 @@ test('the actual mail processor sends verification through AgentMail even with n
  total=75;await process();assert.equal(sent,1);
  const old=queries;delete env.AGENTMAIL_API_KEY;env.MAIL_GMAIL_USER='old@gmail.com';env.MAIL_GMAIL_APP_PASSWORD='old';await process();assert.equal(queries,old);assert.equal(sent,1);
 });
+
+test('actual processor persists redacted provider response and stops rejected deliveries without replay',async()=>{
+ let sent=0,update;
+ const env={MAIL_PROVIDER:'agentmail',AGENTMAIL_INBOX_ID:inbox,AGENTMAIL_API_KEY:'fixture-only-key'};
+ const db={query:async(sql,args)=>{
+  if(sql.includes('select external_enabled'))return {rows:[{external_enabled:true}]};
+  if(sql.includes('as total'))return {rows:[{total:0}]};
+  if(sql.startsWith('select q.id,q.kind'))return {rows:[{id:'queue',mailbox_id:'box',address:'recipient@example.com',kind:'test',attempts:7}]};
+  if(sql.startsWith('update school_mail_deliveries set attempts='))update={sql,args};
+  return {rows:[]};
+ }};
+ const process=createMailProcessor(db,{env,prepareMail:async(_,row)=>row,sendMail:async()=>{sent++;throw Object.assign(Error('private'),{code:'EMESSAGE',responseCode:550,command:'DATA',response:'550 5.7.1 Recipient limit exceeded recipient@example.com token=fixture-only-key'});}});
+ await process();assert.equal(sent,1);assert.match(update.sql,/status=\$5/);assert.equal(update.args[4],'failed');
+ const diag=JSON.parse(update.args[2]);assert.match(diag.response,/Recipient limit exceeded/);assert.doesNotMatch(update.args[2],/recipient@example.com|fixture-only-key/);
+});

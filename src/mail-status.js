@@ -11,17 +11,18 @@ function failure(diag){
  const code=String(diag.code||''),smtp=Number(diag.smtp),enhanced=String(diag.enhanced||'');
  if(code==='EAUTH'||[534,535].includes(smtp)||enhanced==='5.7.8')return ['寄件帳號驗證遭拒。','請管理員檢查所選寄件服務的帳號及 API Key／應用程式密碼，更新後再測試。'];
  if(diag.hint==='daily_limit')return ['寄件服務回報每日寄信額度已達上限。','等待寄件服務額度恢復；其上限可能不同於系統目前設定的寄送限制，請避免重複建立測試。'];
+ if(diag.hint==='recipient_limit')return ['寄件服務回報收件者數量或新收件者限制。','依下方寄件服務回應確認限制與解除時間；這不代表收件者封鎖郵件，請避免重複群寄。'];
  if(enhanced==='5.1.1')return ['收件服務回報信箱不存在（5.1.1）。','確認收件信箱拼字及是否仍有效；請管理員修正或改用另一個已驗證信箱。'];
  if(enhanced==='5.1.2'||code==='EDNS'||code==='ENOTFOUND')return ['郵件網域或 DNS 查詢失敗。','確認收件網域及 API 主機的 DNS 設定，再檢查 SMTP 服務是否能連線。'];
  if(['4.2.2','5.2.2'].includes(enhanced)||smtp===552)return ['收件服務回報容量或大小限制。','請收件人清理信箱容量，或確認收件服務的郵件大小限制後再測試。'];
  if(enhanced==='5.7.32'||enhanced==='5.7.26')return ['郵件服務回報寄件網域驗證或對齊不符合要求。','請管理員確認寄件帳號與 From 地址一致，檢查寄件服務的驗證及網域政策。'];
  if(enhanced==='5.7.29')return ['郵件服務因未使用所需的 TLS 安全連線而拒絕郵件。','請管理員檢查 SMTP 安全連線設定，不要停用 TLS 或憑證驗證。'];
- if(enhanced==='5.7.1')return ['郵件服務依安全、寄送限制或內容政策拒絕郵件。','請管理員檢查寄件帳號限制，以及收件單位的封鎖、垃圾信與外部郵件政策。'];
+ if(enhanced==='5.7.1')return ['郵件服務依安全、寄送限制或內容政策拒絕郵件。','先查看寄件服務回應；單靠 5.7.1 無法認定收件單位擋信。若沒有詳細回應，舊紀錄無法還原原因。'];
  if(smtp===554)return ['郵件交易遭拒（554）；單一代碼不足以確認是內容或其他服務政策。','請管理員檢查增強錯誤碼與收件服務紀錄，再調整寄件內容或收件政策。'];
  if(enhanced==='4.7.0'||enhanced==='5.4.5'||smtp===421)return ['郵件服務暫時限制連線或寄送頻率。','暫停密集測試，等待服務解除限制；此限制可能不同於系統的 24 小時寄送額度。'];
  if(code==='ETLS'||(code==='ESOCKET'&&diag.command==='STARTTLS'))return ['SMTP 安全連線建立失敗。','請管理員檢查主機時間、憑證與 TLS 連線；不要停用憑證驗證。'];
  if(['ETIMEDOUT','ECONNECTION','ESOCKET','EAI_AGAIN'].includes(code))return ['SMTP 連線逾時、中斷或暫時無法解析。','檢查 API 主機的網路、DNS 與 寄件服務 SMTP 連線（465），並確認防火牆未阻擋。'];
- if(smtp===550)return ['收件服務拒絕郵件（550）；舊紀錄不足以區分地址錯誤或收件政策。','確認收件地址與網域，並詢問收件單位是否封鎖外部郵件；重新測試可取得增強錯誤碼。'];
+ if(smtp===550)return ['SMTP 服務拒絕郵件（550）；舊紀錄不足以區分地址錯誤或寄送政策。','先查看寄件服務回應，再確認地址或帳號限制；不要僅依 550 判定是收件單位擋信。'];
  if(smtp===553||code==='EENVELOPE')return ['寄件或收件地址遭拒。','請檢查信箱格式與 SMTP 寄件地址；若同批只有特定信箱失敗，先確認該收件信箱。'];
  if(smtp>=400&&smtp<500)return ['SMTP 服務回報暫時性錯誤（'+smtp+'）。','等待下次重試；若持續發生，請管理員依錯誤代碼檢查寄信服務。'];
  if(smtp>=500)return ['SMTP 服務拒絕寄送（'+smtp+'）。','請管理員依錯誤代碼檢查帳號、地址及收件政策，修正後再測試。'];
@@ -30,7 +31,7 @@ function failure(diag){
 
 export function mailReport(row,job={}){
  const state=row.status==='cancelled'||row.queue_status==='cancelled'?'cancelled':row.status||row.queue_status,diag=diagnostic(row.last_error||row.queue_error);
- const base={error_code:diag.display,last_attempt_at:diag.at||null,failed_count:Number(row.attempts)||0,next_retry_at:null,poll:false};
+ const base={error_code:diag.display,provider_response:typeof diag.response==='string'?diag.response:'舊紀錄未保留服務回應',last_attempt_at:diag.at||null,failed_count:Number(row.attempts)||0,next_retry_at:null,poll:false};
  const result=(status_key,status_label,reason,advice,style=5,extra={})=>({...base,status_key,status_label,reason,advice,style,...extra});
  if(row.status==='sent')return result('accepted','寄件服務已接受','SMTP 寄件服務已接受這封郵件；這不代表已送進收件匣或已閱讀。','若未收到，請檢查垃圾郵件、信箱容量及收件單位政策。',2,{error_code:'—',last_attempt_at:null});
  if(state==='cancelled'){

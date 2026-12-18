@@ -20,6 +20,8 @@ v0.54.0 支援 [AgentMail 系統寄件](docs/wiki/AgentMail-Setup.md)，不需�
 
 v0.54.1 統一[所有系統郵件的 HTML 版面](docs/wiki/Email-Templates.md)，包含外部故障通知；修正測試郵件任務建立成功後出現 [SYS-WEB-006](docs/wiki/SYS-WEB-006.md) 的按鈕還原錯誤。
 
+v0.54.2 補上[寄件服務回應與有限次數重試](docs/wiki/Mail-Delivery-Diagnostics.md)，管理員可在測試郵件頁與 Excel 查看遮蔽後的 SMTP 回應，避免只憑 550／5.7.1 誤判收件單位擋信。
+
 ## 介面與操作提示
 
 預設採用黑白線條介面，仍可在「設定 → 個人化」選擇其他主題。共用元件採短動畫，並遵守裝置的「減少動畫」設定；設計參考與來源見 [介面來源說明](docs/ui-sources.md)。
