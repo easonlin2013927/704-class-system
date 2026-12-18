@@ -6,7 +6,7 @@
 
 1. 到 https://www.brevo.com/ 選 Sign up free，依實際情況註冊並完成帳號驗證。寄件服務仍可能要求帳號審核或啟用 Transactional 功能。
 2. 到 Settings → Senders, Domains, IPs → Senders 新增寄件者，名稱填「704班級系統」，信箱填自己擁有或管理的專用地址，完成寄到該信箱的驗證。
-3. 若不用自己的網域，可先嘗試現有 `704-class-sys-notify@agentmail.to`。Brevo 是否接受、是否要求其他驗證，以後台結果為準；沒有驗證寄件網域時，Brevo 可能暫時改寫 From 地址，不保證保留原寄件地址。不要把他人的網域填成自己的網域。
+3. 本專案已確認 `704-class-sys-notify@agentmail.to` 會被 Brevo 以 DMARC 政策要求驗證網域，不能使用此地址：信箱持有人沒有 agentmail.to 的 DNS 管理權。若要用 Brevo，需使用自己能管理 DNS、且 Brevo 接受的寄件網域。不要把他人的網域填成自己的網域。使用者目前選擇改回 Gmail，見 [Gmail 系統寄件](Gmail-System-Sender)。
 4. 到 Settings → SMTP & API → SMTP，複製 Login，建立專用 SMTP key。Login 可能是帳號信箱或 `ID@smtp-brevo.com`，必須依後台顯示，不自行猜測。
 5. SMTP key 與 API key 不同；不要填 Brevo 登入密碼。SMTP Login 是技術驗證識別，不能作為 From 寄件地址。
 

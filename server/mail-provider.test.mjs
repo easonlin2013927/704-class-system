@@ -31,7 +31,7 @@ test('monitor credentials stay separate and existing Gmail installations retain 
  const env={MAIL_PROVIDER:'agentmail',AGENTMAIL_INBOX_ID:inbox,AGENTMAIL_API_KEY:'api-only',MONITOR_MAIL_PROVIDER:'agentmail',MONITOR_AGENTMAIL_INBOX_ID:inbox,MONITOR_AGENTMAIL_API_KEY:'monitor-only'};
  assert.equal(mailSettings(env,true).password,'monitor-only');
  assert.equal(mailSettings({...env,MONITOR_AGENTMAIL_API_KEY:''},true).available,false);
- const gmail=mailSettings({MAIL_GMAIL_USER:'old@gmail.com',MAIL_GMAIL_APP_PASSWORD:'fixture'});assert.equal(gmail.available,true);assert.equal(gmail.host,'smtp.gmail.com');assert.equal(gmail.dailyLimit,400);
+ const gmail=mailSettings({MAIL_PROVIDER:'gmail',MAIL_GMAIL_USER:'old@gmail.com',MAIL_GMAIL_APP_PASSWORD:'fixture'});assert.equal(gmail.available,true);assert.equal(gmail.host,'smtp.gmail.com');assert.equal(gmail.authUser,'old@gmail.com');assert.equal(gmail.dailyLimit,400);
 });
 test('the actual mail processor sends verification through AgentMail even with notifications off, honors its quota and never falls back to Gmail',async()=>{
  let sent=0,total=0,queries=0,marked=false;
@@ -43,7 +43,7 @@ test('the actual mail processor sends verification through AgentMail even with n
   if(sql.includes("sent_at=now(),verification_code=null"))marked=true;
   return {rows:[]};
  }};
- const process=createMailProcessor(db,{env,sendMail:async message=>{sent++;assert.equal(message.from.address,inbox);assert.equal(message.to,'recipient@example.com');assert.ok(!JSON.stringify(message).includes('fixture-only-key'));}});
+ const process=createMailProcessor(db,{env,sendMail:async message=>{sent++;assert.equal(message.from.name,'704班級系統');assert.equal(message.from.address,inbox);assert.equal(message.to,'recipient@example.com');assert.ok(!JSON.stringify(message).includes('fixture-only-key'));}});
  await process();assert.equal(sent,1);assert.equal(marked,true);
  total=75;await process();assert.equal(sent,1);
  const old=queries;delete env.AGENTMAIL_API_KEY;env.MAIL_GMAIL_USER='old@gmail.com';env.MAIL_GMAIL_APP_PASSWORD='old';await process();assert.equal(queries,old);assert.equal(sent,1);

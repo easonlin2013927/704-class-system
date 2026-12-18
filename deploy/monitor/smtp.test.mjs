@@ -28,6 +28,7 @@ function alternatives(wire){
 test('SMTP sends multipart HTML, preserves text and accepts a completed delivery even if QUIT disconnects',async()=>{
  const socket=socketFixture({failQuit:true});const result=await sendGmail(socket,config,{subject:'監測測試',text:'.line\nnormal'});
  assert.equal(result.accepted,true);assert.match(socket.commands[7],/Subject: =\?UTF-8\?B\?/);
+ assert.ok(socket.commands[7].includes('From: =?UTF-8?B?'+Buffer.from('704班級系統').toString('base64')+'?= <monitor@example.com>'));
  const parts=alternatives(socket.commands[7]);assert.equal(parts.plain,'.line\nnormal');assert.match(parts.html,/<html lang="zh-Hant">/);assert.match(parts.html,/SYSTEM STATUS/);
  assert.doesNotMatch(socket.commands[7],/[^\x00-\x7f]/);
 });

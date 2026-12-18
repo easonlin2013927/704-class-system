@@ -24,6 +24,8 @@ v0.54.2 補上[寄件服務回應與有限次數重試](docs/wiki/Mail-Delivery-
 
 v0.55.0 支援 [Brevo SMTP 寄件](docs/wiki/Brevo-Setup.md)，分開處理 SMTP Login 與已驗證 From 地址，並提供 Windows 安全設定工具。完成帳號啟用、寄件驗證與主機／監測 Secret 設定後才會切換服務。
 
+v0.55.1 恢復使用 [Gmail 系統寄件](docs/wiki/Gmail-System-Sender.md)，系統信件顯示「704班級系統」，保留個人手動寄信名稱與 Google 頭像；同一 Gmail 帳號仍共用寄送額度。
+
 ## 介面與操作提示
 
 預設採用黑白線條介面，仍可在「設定 → 個人化」選擇其他主題。共用元件採短動畫，並遵守裝置的「減少動畫」設定；設計參考與來源見 [介面來源說明](docs/ui-sources.md)。

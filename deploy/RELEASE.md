@@ -1,12 +1,12 @@
-# v0.55.0 Brevo SMTP 寄件
+# v0.55.1 恢復 Gmail 系統寄件
 
-API、帳號安全通知、一般通知及外部監測支援 Brevo，使用 smtp-relay.brevo.com:465 TLS。SMTP Login 與已驗證的 From 寄件地址分開，避免用技術帳號當寄件者，保留共用 HTML 樣式。
+系統 API 與外部故障監測改回已授權 Gmail，系統郵件的 From 名稱為「704班級系統」，保留原本 HTML 樣式與 704 標誌。不修改 Gmail 個人寄件預設名稱、Google 帳號名稱或頭像；個人手動寄信仍使用原設定。
 
-新增 Windows 安全設定工具：隱藏輸入 SMTP key、驗證帳密但不寄信，使用 DPAPI 儲存在本機。補上註冊、寄件地址驗證、SMTP key 與 API key 差異、帳號啟用及未驗證網域地址改寫說明。
+Gmail 寄件者頭像與 Google 帳號共用，SMTP 不能可靠地為同一地址逐封設定不同頭像，因此不更改個人頭像。收件者儲存的聯絡人也可能影響顯示名稱。系統與個人寄信仍共用 Gmail 額度，API 保留二十四小時 400 封內部限制及原有有限重試。
 
-Brevo 的系統滾動二十四小時寄送上限預設 270 封，可設為 1 至 300，預留外部監測額度。這不是供應商共用計數器，實際額度仍以 Brevo 為準。測試容器禁止寄送並清除 Brevo 金鑰，診斷遮蔽 SMTP key。
+驗證涵蓋 Gmail 設定、實際寄信工作的 From 名稱、外部監測 MIME 標頭和既有寄件診斷；正式切換前執行 SMTP 認證與資料備份／還原驗證。不建立群寄測試，不自動重寄先前停止的任務。
 
-驗證涵蓋設定完整性、SMTP Login 與信封／From 位址分離、實際外部監測 SMTP 傳輸格式、既有供應商與帳號安全流程。完成 Brevo 憑證、寄件地址驗證及帳號啟用之前，正式環境保留現有寄件服務；版本發布不代表已完成切換，不自動重寄舊任務。
+更正 Brevo 設定文件：AgentMail 信箱地址已確認被 DMARC 要求網域驗證阻擋，本次不切換至 Brevo。
 
 管理員入口：https://easonlin2013927.github.io/704-class-system/admin/
-Brevo 設定：https://github.com/easonlin2013927/704-class-system/wiki/Brevo-Setup
+Gmail 說明：https://github.com/easonlin2013927/704-class-system/wiki/Gmail-System-Sender
