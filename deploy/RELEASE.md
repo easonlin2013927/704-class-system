@@ -1,12 +1,13 @@
-# v0.54.0 AgentMail 寄件服務支援
+# v0.54.1 統一 HTML 郵件與修正測試郵件錯誤
 
-新增 AgentMail SMTP 寄件服務選擇，使用 agentmail.to 信箱及 API Key，透過 TLS 465 寄送驗證碼、帳號安全信與通知。設定缺少或無效時不會退回 Gmail。API 預設最近二十四小時最多寄送 75 封，後台額度與寄件狀態依所選服務更新；維持原本全站及個人通知開關。外部監測 Worker 使用獨立設定。
+外部故障、恢復、備份與監測測試通知改為真正包含 HTML 的 multipart/alternative 郵件，與系統其他郵件共用黑白線條、704 標誌、繁體中文字型及操作按鈕。舊寄信流程也改用相同模板，保留純文字備援，修正中文 MIME 編碼並驗證實際線上傳輸格式。
 
-新增 Windows 安全設定程式，透過只讀 API 確認信箱後，使用 DPAPI 將金鑰加密保存在本機，不需要 SSH，不建立測試信。使用 UTF-8 BOM 支援 PowerShell 5.1；發布流程檢查腳本語法。隔離驗證容器強制停用所有寄信並移除 AgentMail 金鑰。
+修正按「發送測試郵件」後，任務已建立且顯示操作完成，畫面卻出現 SYS-WEB-006 的錯誤。原因是 await 後 event.currentTarget 已被瀏覽器清空；現在預先保存按鈕參照，正常還原狀態且不重送請求。
 
-驗證包含明確服務選擇、無 Gmail 回退、TLS 主機與地址、實際郵件處理器的驗證信及額度行為、原有帳號安全流程、SMTP 協定與不洩漏憑證的診斷。
+新增可直接搜尋的 SYS-WEB-006 Wiki 專頁，提示列及詳細畫面直接連至說明。驗證涵蓋事件目標清空的成功與失敗、所有郵件類型的 HTML、實際 Node 與監測 SMTP MIME、Unicode 與內容跳脫、故障提示及帳號安全流程。
 
-發布不代表完成正式切換：主機 API 需更新，並安全設定 API 及監測憑證後驗證。
+同步更新 Pages、API、主 Worker 與外部監測；保留既有 AgentMail 設定和通知開關，不建立額外群寄測試。
 
-網站：https://easonlin2013927.github.io/704-class-system/admin/
-設定：https://github.com/easonlin2013927/704-class-system/wiki/AgentMail-Setup
+管理員入口：https://easonlin2013927.github.io/704-class-system/admin/
+錯誤說明：https://github.com/easonlin2013927/704-class-system/wiki/SYS-WEB-006
+郵件樣式：https://github.com/easonlin2013927/704-class-system/wiki/Email-Templates

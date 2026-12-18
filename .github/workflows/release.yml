@@ -81,6 +81,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.54.0 >/dev/null 2>&1; then
-            gh release create v0.54.0 --target "$GITHUB_SHA" --title "v0.54.0 AgentMail 寄件服務支援" --notes-file deploy/RELEASE.md 704-source.tar
+          if ! gh release view v0.54.1 >/dev/null 2>&1; then
+            gh release create v0.54.1 --target "$GITHUB_SHA" --title "v0.54.1 統一 HTML 郵件與修正測試郵件錯誤" --notes-file deploy/RELEASE.md 704-source.tar
           fi

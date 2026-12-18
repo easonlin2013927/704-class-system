@@ -6,6 +6,12 @@
 
 正式 Wiki：https://github.com/easonlin2013927/704-class-system/wiki/System-Error-Codes
 
+## 快速查找
+
+- [SYS-WEB-006：系統背景處理發生異常／測試郵件成功後仍出現提示](https://github.com/easonlin2013927/704-class-system/wiki/SYS-WEB-006)
+
+此頁其餘代碼可用瀏覽器 Ctrl／Cmd + F 搜尋完整代碼。v0.54.1 起，SYS-WEB-006 提示上的「錯誤說明」與詳細畫面的說明連結會直接開啟專用頁。
+
 ## 使用者提供給維護人員的資訊
 
 請截下完整卡片，並說明使用的入口（學生／教師／小老師／管理員）、裝置、網路，以及出錯前最後一個操作。不要提供密碼、驗證碼、登入權杖或含個人資料的完整網路請求。
@@ -105,7 +111,7 @@ API 或網站探測失敗會先以只讀取的 `/health` 確認；兩次確認�
 | `SYS-NET-012` | 網站連線檢查逾時 | 網站 HEAD 探測超過 10 秒，仍須經獨立 API 確認才可能顯示全頁畫面 |
 | `SYS-WEB-004` | 系統程式檔載入失敗 | 同源 SCRIPT 載入失敗 |
 | `SYS-WEB-005` | 系統樣式檔載入失敗 | 同源樣式 LINK 載入失敗 |
-| `SYS-WEB-006` | 系統背景處理發生異常 | 未處理的 Promise rejection |
+| [`SYS-WEB-006`](https://github.com/easonlin2013927/704-class-system/wiki/SYS-WEB-006) | 系統背景處理發生異常 | 未處理的 Promise rejection；測試郵件按鈕問題已於 v0.54.1 修正 |
 | `SYS-WEB-007` | 系統畫面執行異常 | 同源前端程式例外 |
 | `SYS-WEB-008` | 系統頁面回應異常 | Service Worker 無快取且頁面回傳 HTTP 錯誤 |
 | `SYS-WEB-009` | 系統頁面連線失敗 | Service Worker 無快取且頁面連線失敗或逾時 |

@@ -1,7 +1,7 @@
 import {config} from './config.js?v=0.27.1';
 import {bindErrorReport} from './error-report-client.js';
 import {fetchApiResponse} from './api-response.js';
-import {errorCard,errorPageStyle,systemErrors,systemError} from './system-errors.js';
+import {errorCard,errorPageStyle,systemErrors,systemError,errorWikiUrl} from './system-errors.js';
 
 export function initSystemFailureGuard({version='',pause=ms=>new Promise(resolve=>setTimeout(resolve,ms)),probe=async()=>{
  const {response,data}=await fetchApiResponse(config.url.replace(/\/$/,'')+'/health',{credentials:'include',cache:'no-store'},{report:false,timeoutMs:8000});
@@ -45,7 +45,8 @@ export function initSystemFailureGuard({version='',pause=ms=>new Promise(resolve
  const warn=error=>{
   if(screen)return;
   if(!warning){warning=document.createElement('aside');warning.className='system-warning-notice';warning.setAttribute('role','status');document.body.append(warning);}
-  warning.innerHTML='<span></span><button type="button" data-warning-details>查看詳情</button><button type="button" data-warning-close aria-label="關閉提示">關閉</button>';
+  warning.innerHTML='<span></span><a data-warning-help target="_blank" rel="noopener noreferrer">錯誤說明</a><button type="button" data-warning-details>查看詳情</button><button type="button" data-warning-close aria-label="關閉提示">關閉</button>';
+  warning.querySelector('[data-warning-help]').href=errorWikiUrl(error.supportCode);
   warning.querySelector('span').textContent='部分畫面功能發生問題，可繼續操作。診斷代碼：'+error.supportCode;
   warning.querySelector('[data-warning-details]').addEventListener('click',()=>show(error));
   warning.querySelector('[data-warning-close]').addEventListener('click',()=>{warning.remove();warning=null;});

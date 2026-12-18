@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sendGmail} from './smtp.mjs';
+import {notificationText} from './control.mjs';
+import {buildMail} from '../../server/mail-template.mjs';
 function socketFixture({rejectAuth=false,stall=false,failQuit=false}={}){
  let input,closed=false;const commands=[];
  const enc=new TextEncoder();
@@ -13,9 +15,27 @@ function socketFixture({rejectAuth=false,stall=false,failQuit=false}={}){
  return {commands,opened:Promise.resolve(),closed:Promise.resolve(),readable,writable,close:async()=>{if(!closed){closed=true;try{input.close();}catch{}}}};
 }
 const config={user:'monitor@example.com',to:'admin@example.com',password:'test-only-secret'};
-test('SMTP accepts multiline replies, encodes subject, dot-stuffs text and recognizes accepted mail even if QUIT disconnects',async()=>{
+function alternatives(wire){
+ const boundary=wire.match(/multipart\/alternative; boundary="([^"]+)"/)?.[1];assert.ok(boundary);
+ return Object.fromEntries(wire.split('--'+boundary).slice(1,-1).map(part=>{const [headers,...body]=part.split('\r\n\r\n');assert.match(headers,/Content-Transfer-Encoding: base64/);const kind=headers.match(/Content-Type: text\/(plain|html)/)?.[1];return [kind,Buffer.from(body.join('\r\n\r\n').trim(),'base64').toString('utf8')];}));
+}
+test('SMTP sends multipart HTML, preserves text and accepts a completed delivery even if QUIT disconnects',async()=>{
  const socket=socketFixture({failQuit:true});const result=await sendGmail(socket,config,{subject:'監測測試',text:'.line\nnormal'});
- assert.equal(result.accepted,true);assert.match(socket.commands[7],/Subject: =\?UTF-8\?B\?/);assert.match(socket.commands[7],/\r\n\.\.line\r\nnormal/);
+ assert.equal(result.accepted,true);assert.match(socket.commands[7],/Subject: =\?UTF-8\?B\?/);
+ const parts=alternatives(socket.commands[7]);assert.equal(parts.plain,'.line\nnormal');assert.match(parts.html,/<html lang="zh-Hant">/);assert.match(parts.html,/SYSTEM STATUS/);
+ assert.doesNotMatch(socket.commands[7],/[^\x00-\x7f]/);
+});
+
+test('outage, recovery, backup and test notifications share the system HTML and safely escape diagnostic content',async()=>{
+ for(const kind of ['outage','recovery','backup-failed','backup-stale','test']){
+  const event=notificationText({kind,target:'api',createdAt:'2026-12-18T00:00:00Z',reason:'<script>bad</script>\n.\n繁體中文'});
+  const socket=socketFixture();await sendGmail(socket,config,event);const parts=alternatives(socket.commands[7]);
+  assert.equal(parts.plain,event.text);assert.equal(parts.html,buildMail({kind:'system-monitor',title:JSON.stringify(event)}).html);
+  assert.match(parts.html,/704班級系統/);assert.match(parts.html,/&lt;script&gt;/);assert.doesNotMatch(parts.html,/<script>/);
+  const subject=socket.commands[7].split('Subject: ')[1].split('\r\nDate:')[0];
+  const words=[...subject.matchAll(/=\?UTF-8\?B\?([A-Za-z0-9+/=]+)\?=/g)];
+  assert.ok(words.every(word=>word[0].length<=75));assert.equal(words.map(word=>Buffer.from(word[1],'base64').toString('utf8')).join(''),event.subject);
+ }
 });
 test('SMTP authentication and timeout failures expose only safe codes',async()=>{
  await assert.rejects(sendGmail(socketFixture({rejectAuth:true}),config,{subject:'test',text:'body'}),e=>e.code==='SMTP_AUTH_REJECTED'&&!e.message.includes(config.password));

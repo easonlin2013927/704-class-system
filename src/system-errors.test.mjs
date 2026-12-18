@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {errorCard,errorDocument,systemErrors} from './system-errors.js';
+import {errorCard,errorDocument,systemErrors,errorWikiUrl} from './system-errors.js';
 import {fetchApiResponse,systemReader,readSystemBlob} from './api-response.js';
 import {proxyRequest} from '../deploy/worker/proxy.mjs';
 import {readFileSync} from 'node:fs';
@@ -52,10 +52,15 @@ test('timeouts are coded and explicit caller cancellation stays cancellation',as
 test('all diagnostic cards have an icon, safe reference, time, code and wiki; document does not depend on remote assets',()=>{
  for(const code of Object.keys(systemErrors)){
   const markup=errorCard(code,{requestId:'<img src=x onerror=alert(1)>',version:'0.test'});
-  assert.match(markup,/<svg/);assert.match(markup,new RegExp(code));assert.match(markup,/System-Error-Codes/);
+  assert.match(markup,/<svg/);assert.match(markup,new RegExp(code));assert.ok(markup.includes('href="'+errorWikiUrl(code)+'"'));
   assert.doesNotMatch(markup,/<img/);
   const html=errorDocument(code);assert.match(html,/<style>/);assert.doesNotMatch(html,/<(?:script|link)[^>]+(?:src|href)=/);
  }
+});
+
+test('SYS-WEB-006 links directly to a dedicated and searchable Wiki guide',()=>{
+ const guide=readFileSync(new URL('../docs/wiki/SYS-WEB-006.md',import.meta.url),'utf8');assert.match(guide,/SYS-WEB-006/);assert.match(guide,/currentTarget/);assert.match(guide,/測試郵件/);
+ assert.match(errorWikiUrl('SYS-WEB-006'),/\/wiki\/SYS-WEB-006$/);
 });
 
 test('interrupted attachment streams and blobs produce a support code instead of a raw transport error',async()=>{

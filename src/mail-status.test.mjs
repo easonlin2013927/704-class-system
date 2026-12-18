@@ -67,3 +67,16 @@ test('download refreshes job data instead of reusing the earlier closed-gate sna
   const files=await workbook(blob);assert.equal(fetches,2);assert.match(files['xl/worksheets/sheet1.xml'],/目前全站外部通知已開啟/);
  }finally{cloud.school=original.school;URL.createObjectURL=original.create;URL.revokeObjectURL=original.revoke;globalThis.document=original.document;globalThis.setTimeout=original.timeout;}
 });
+
+test('sending a test mail restores its button after DOM clears currentTarget and never replays the request',async()=>{
+ const original=cloud.school;let requests=0;
+ const send={},message={},download={},table={querySelector:()=>download},host={isConnected:true,querySelector:selector=>selector==='[data-test-send]'?send:selector==='[data-test-message]'?message:table};
+ try{
+  cloud.school=async(path,method)=>{if(path==='mail-test-latest')return null;if(method==='POST'){requests++;return {id:job.id};}return {...job,rows:[]};};
+  mountMailTest(host);const event={currentTarget:send};const pending=send.onclick(event);event.currentTarget=null;
+  await pending;assert.equal(send.disabled,false);assert.equal(requests,1);assert.match(message.textContent,/0 筆收件資料/);
+  cloud.school=async(path,method)=>{if(method==='POST'){requests++;throw Error('佇列未建立');}return null;};
+  const failedEvent={currentTarget:send},failed=send.onclick(failedEvent);failedEvent.currentTarget=null;
+  await failed;assert.equal(send.disabled,false);assert.equal(requests,2);assert.equal(message.textContent,'佇列未建立');
+ }finally{cloud.school=original;}
+});

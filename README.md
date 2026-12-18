@@ -18,6 +18,8 @@ v0.53.1 降低連線誤判：短暫失敗先確認、健康回應取消過時判
 
 v0.54.0 支援 [AgentMail 系統寄件](docs/wiki/AgentMail-Setup.md)，不需自備網域。需更新 API、設定寄件金鑰與外部監測 Secret 後才完成切換。
 
+v0.54.1 統一[所有系統郵件的 HTML 版面](docs/wiki/Email-Templates.md)，包含外部故障通知；修正測試郵件任務建立成功後出現 [SYS-WEB-006](docs/wiki/SYS-WEB-006.md) 的按鈕還原錯誤。
+
 ## 介面與操作提示
 
 預設採用黑白線條介面，仍可在「設定 → 個人化」選擇其他主題。共用元件採短動畫，並遵守裝置的「減少動畫」設定；設計參考與來源見 [介面來源說明](docs/ui-sources.md)。

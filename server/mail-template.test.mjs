@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildMail} from './mail-template.mjs';
+import nodemailer from 'nodemailer';
+
+test('the actual Node mail serializer produces HTML and plain text alternatives without opening a network connection',async()=>{
+ const transport=nodemailer.createTransport({streamTransport:true,buffer:true,newline:'windows'});
+ for(const row of [{verification:true,verification_code:'123456'},{kind:'notification',event_kind:'announcements'},{kind:'maintenance',title:JSON.stringify({reason:'例行檢修'})}]){
+  const result=await transport.sendMail({from:'system@agentmail.to',to:'fixture@example.invalid',...buildMail(row)}),wire=result.message.toString('utf8');
+  assert.match(wire,/Content-Type: multipart\/alternative/);assert.match(wire,/Content-Type: text\/html; charset=utf-8/i);assert.match(wire,/Content-Type: text\/plain; charset=utf-8/i);
+ }
+});
 
 test('account action emails use the monochrome action button and 30-minute expiry',()=>{
  const link='https://example.com/auth-action/?mode=resetPassword&state=state&oobCode=token';
@@ -12,6 +21,9 @@ test('all mail variants preserve subject, text, content and monochrome HTML',()=
  const variants=[
   [{verification:true,verification_code:'123456'},'驗證你的電子郵件',['123456','5 分鐘']],
   [{kind:'test'},'測試郵件',['測試郵件']],
+  ...Object.entries({PASSWORD_CHANGE:'變更系統密碼',PASSWORD_RESET:'重設系統密碼',MAILBOX_CREATE:'新增通知信箱',MAILBOX_UPDATE:'變更通知信箱'}).map(([security_action,label])=>[{verification:true,security_action,verification_code:'123456'},label+'驗證碼',['123456','5 分鐘']]),
+  [{kind:'maintenance',title:JSON.stringify({reason:'例行檢修'})},'系統檢修通知',['例行檢修']],
+  [{kind:'system-monitor',title:JSON.stringify({subject:'704班級系統：系統 API 已恢復',text:'恢復通知'})},'系統 API 已恢復',['恢復通知']],
   [{kind:'broadcast',title:'公告內容\n第二行'},'你有一則班級通知',['公告內容','第二行']],
   [{kind:'ranking',title:JSON.stringify({ranking:[{display_name:'學生甲',nickname:'甲',points:12}]})},'每週班級排行榜',['學生甲','12']],
   [{kind:'digest',title:JSON.stringify({items:[{kind:'homework',title:'作業內容'}]})},'班級通知摘要',['作業內容','作業']],
@@ -32,6 +44,10 @@ test('all mail variants preserve subject, text, content and monochrome HTML',()=
    assert.ok(channels.every(channel=>channel===channels[0]),'Non-monochrome color '+hex);
   }
  }
+});
+
+test('literal JSON-looking message text cannot break HTML rendering',()=>{
+ for(const title of ['null','false','123','[]'])assert.ok(buildMail({kind:'broadcast',title}).html.includes(title));
 });
 
 test('broadcast, verification, ranking and digest values remain escaped',()=>{

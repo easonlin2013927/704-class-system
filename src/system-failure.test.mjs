@@ -81,6 +81,7 @@ test('recoverable errors after startup show a dismissible notice instead of lock
  const ui=fixture(),guard=initSystemFailureGuard();
  await guard.observe(Object.assign(systemError('SYS-WEB-006'),{localOnly:true}));
  assert.equal(ui.app.inert,false);assert.equal(ui.children[0].className,'system-warning-notice');
+ assert.match(ui.children[0].querySelector('[data-warning-help]').href,/\/wiki\/SYS-WEB-006$/);
  const warning=ui.children[0];warning.querySelector('[data-warning-details]').listeners.get('click')();assert.equal(ui.app.inert,true);
  const dialog=ui.children[1];assert.match(dialog.innerHTML,/SYS-WEB-006/);dialog.querySelector('.maintenance-card').appended.listeners.get('click')();assert.equal(ui.app.inert,false);
  warning.querySelector('[data-warning-close]').listeners.get('click')();assert.equal(ui.children.length,0);
