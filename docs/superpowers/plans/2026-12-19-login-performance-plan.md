@@ -1,5 +1,7 @@
 # 網站載入與集中登入效能 Implementation Plan
 
+執行狀態（2026-12-19）：使用者已授權全部實作；程式、隔離負載及獨立審查修復完成，完整 CI 已成功。最終容量依量測調整為 16／2／48／10 秒，另加 API 全流程 12 秒截止。實際結果、未能進行的真人瀏覽器驗收與保留限制見 [驗收報告](2026-12-19-login-performance-results.md)。以下保留原計畫與檢查清單作為規劃紀錄。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans for native execution, or superpowers:subagent-driven-development only if the user selects that execution method. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 減少登入前不必要下載與等待，讓集中登入有界限地排隊，保持驗證、維護與權限行為正確。
