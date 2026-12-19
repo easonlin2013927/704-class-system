@@ -85,7 +85,7 @@ html = html
 
 await writeFile("dist/index.html", html);
 await writeFile('dist/404.html',errorDocument('SYS-WEB-011',{version}));
-const serviceWorker=(await readFile('service-worker.js','utf8')).replace(/\/\* SYSTEM_FALLBACK_START \*\/[\s\S]*?\/\* SYSTEM_FALLBACK_END \*\//,`const SYSTEM_FALLBACK_HTML=${JSON.stringify(errorDocument('SYS-WEB-009',{version}))};const SYSTEM_FALLBACK_HTTP_HTML=${JSON.stringify(errorDocument('SYS-WEB-008',{version}))};const SYSTEM_FALLBACK_AUTH_HTML=${JSON.stringify(errorDocument('SYS-WEB-010',{version}))};`);
+const serviceWorker=(await readFile('service-worker.js','utf8')).replaceAll('__BUILD_VERSION__',version).replace(/\/\* SYSTEM_FALLBACK_START \*\/[\s\S]*?\/\* SYSTEM_FALLBACK_END \*\//,`const SYSTEM_FALLBACK_HTML=${JSON.stringify(errorDocument('SYS-WEB-009',{version}))};const SYSTEM_FALLBACK_HTTP_HTML=${JSON.stringify(errorDocument('SYS-WEB-008',{version}))};const SYSTEM_FALLBACK_AUTH_HTML=${JSON.stringify(errorDocument('SYS-WEB-010',{version}))};`);
 await writeFile('dist/service-worker.js',serviceWorker);
 await cp("src", "dist/src", { recursive: true });
 for(const page of ['about','privacy','terms'])await cp(page,`dist/${page}`,{recursive:true});

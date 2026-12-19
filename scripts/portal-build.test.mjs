@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,access} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
+import {resolve} from 'node:path';
+
+test('built worker version matches the release and every install asset exists',async()=>{
+ const pkg=JSON.parse(await readFile('package.json','utf8')),source=await readFile('dist/service-worker.js','utf8');
+ const context={self:{addEventListener(){}}};runInNewContext(source+';globalThis.release=APP_VERSION;globalThis.shell=APP_SHELL;',context);
+ assert.equal(context.release,pkg.version);assert.doesNotMatch(source,/__BUILD_VERSION__/);
+ assert.ok(context.shell.includes(`./assets/app-${pkg.version}.js`));
+ assert.ok(context.shell.includes(`./assets/app-${pkg.version}.css`));
+ for(const item of context.shell)await access(item.endsWith('/')?resolve('dist',item,'index.html'):resolve('dist',item));
+});
 test('built entries have matching manifests, installed titles and service-worker routes',async()=>{
  const identities=new Set(),worker=await readFile('dist/service-worker.js','utf8');
  for(const role of ['student','teacher','assistant','admin']){
