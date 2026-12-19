@@ -2,9 +2,28 @@ import { config } from "./config.js?v=0.27.1";
 import {confirmAction} from './feedback.js';
 import {systemFetch as fetch,fetchApiResponse,readApiJson,readSystemBlob,systemReader} from './api-response.js';
 import {systemError,reportSystemError} from './system-errors.js';
+import {createRequestScheduler} from './request-scheduling.js';
+import {withLoginSpan} from './login-performance.js';
 let token = null;
+let authGeneration=0,logoutPending=Promise.resolve(),loginController;
+const staleLogin=()=>Object.assign(Error('登入操作已取消'),{name:'AbortError',code:'USER_CANCELLED'});
+async function exchangeLogin(action){
+ loginController?.abort();const controller=loginController=new AbortController();
+ const generation=++authGeneration;token=null;reads.invalidate();
+ try{await logoutPending;if(generation!==authGeneration)throw staleLogin();const result=await action(controller.signal);if(generation!==authGeneration)throw staleLogin();token=result.token;return result.profile;}
+ catch(error){if(generation!==authGeneration)throw staleLogin();throw error;}
+ finally{if(loginController===controller)loginController=null;}
+}
+const reads=createRequestScheduler();
+function request(path,options={}){
+ const method=options.method||'GET';
+ if(method==='GET'&&!options.signal)return reads.read(token,path,()=>requestOnce(path,options));
+ if(method!=='GET')reads.invalidate();
+ return requestOnce(path,options);
+}
 const pendingDeletes=new Set();
-async function request(path, options = {}) {
+async function requestOnce(path, options = {}) {
+  const generation=authGeneration;
   if (!config.url) throw reportSystemError(systemError('SYS-NET-002'));
   const bulk=/^\/school\/(?:grades|homework|records)-bulk$/.test(path)&&options.method==='PATCH'?JSON.parse(options.body||'{}'):null;
   const deletion=!options.silent&&((options.method==='DELETE'&&!/^\/(?:account\/providers\/|school\/(?:push-subscription|security-sessions|chat-blocks)(?:\/|$))/.test(path))||bulk?.action==='delete');
@@ -28,17 +47,19 @@ async function request(path, options = {}) {
       headers: { ...(token ? { Authorization: "Bearer " + token } : {}),
         "Content-Type": "application/json", ...options.headers },
       cache: "no-store",
-    });
+    },{report:false});
+  if(generation!==authGeneration&&!path.startsWith('/public/'))throw staleLogin();
   if (!response.ok) {
     if(response.status===401&&!path.startsWith('/auth/email/')&&!['/login','/auth/firebase','/public/auth-config'].includes(path)){token=null;window.dispatchEvent(new Event("session-expired"));}
     if(data.code==="PASSWORD_CHANGE_REQUIRED")window.dispatchEvent(new Event("password-required"));
-    throw Object.assign(new Error(data.message || "雲端操作失敗，請稍後重試。"),{code:data.code,status:response.status});
+    throw Object.assign(new Error(data.message || "雲端操作失敗，請稍後重試。"),{code:data.code,status:response.status,retryAfter:data.retryAfter});
   }
   if(mutation)window.dispatchEvent(new CustomEvent('operation-result',{detail:{ok:true,path,deleted:deletion}}));
   return data;
-  } catch(error) {if(mutation)window.dispatchEvent(new CustomEvent('operation-result',{detail:{ok:false,path,message:error.message}}));throw error;} finally { if(mutation)window.dispatchEvent(new Event('operation-end'));if(deleteKey)pendingDeletes.delete(deleteKey); }
+  } catch(error) {if(generation!==authGeneration&&!path.startsWith('/public/'))throw staleLogin();if(error.supportCode)reportSystemError(error);if(mutation)window.dispatchEvent(new CustomEvent('operation-result',{detail:{ok:false,path,message:error.message}}));throw error;} finally { if(mutation)window.dispatchEvent(new Event('operation-end'));if(deleteKey)pendingDeletes.delete(deleteKey); }
 }
 export const cloud = {
+  authEpoch:()=>authGeneration,
   recoveryInProgress:false,
   async uploadRestorePart(id,offset,part){
     const response=await fetch(config.url.replace(/\/$/,'')+'/school/restore-jobs/'+encodeURIComponent(id)+'/upload?offset='+offset,{method:'PATCH',credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/octet-stream'},body:part,cache:'no-store'});
@@ -49,9 +70,9 @@ export const cloud = {
   },
   securityCode(action,data){return request('/account/security-code/'+action,{method:'POST',body:JSON.stringify(data),silent:true});},
   emailAction(action,data){return request('/auth/email/'+action,{method:'POST',body:JSON.stringify(data),silent:true});},
-  async loginData(profile,onAccess=()=>{}){
+  async loginData(profile,onAccess=()=>{},preparedAccess){
     const restricted=profile.must_change_password||profile.must_add_email||profile.must_change_email;
-    const accessReady=cloud.school('permissions').catch(()=>null).then(access=>{onAccess(access);return access;});
+    const accessReady=(preparedAccess||cloud.school('permissions')).catch(()=>null).then(access=>{onAccess(access);return access;});
     try{
     const [access,preferences,mailboxes,announcements,countdowns]=await Promise.all([
       accessReady,
@@ -73,10 +94,7 @@ export const cloud = {
   bindProvider(provider,value){return request('/account/providers/'+encodeURIComponent(provider),{method:'POST',body:JSON.stringify(value)});},
   unlinkProvider(provider,value){return request('/account/providers/'+encodeURIComponent(provider),{method:'DELETE',body:JSON.stringify(value)});},
   async loginFirebase(firebaseToken,portal,remember=false,provider='google',captchaToken){
-    token=null;
-    const result=await request('/auth/firebase',{method:'POST',body:JSON.stringify({token:firebaseToken,portal,remember,provider,...(captchaToken?{captchaToken}:{})})});
-    token=result.token;
-    return result.profile;
+    return exchangeLogin(signal=>withLoginSpan('backend',()=>request('/auth/firebase',{method:'POST',signal,body:JSON.stringify({token:firebaseToken,portal,remember,provider,...(captchaToken?{captchaToken}:{})})})));
   },
   presence(value={}){return request('/school/presence',{method:'POST',body:JSON.stringify(value),silent:true});},
   school(path,method='GET',value){return request('/school/'+path,{method,...(value===undefined?{}:{body:JSON.stringify(value)})});},
@@ -158,14 +176,12 @@ export const cloud = {
     for(let offset=0;offset<file.size||offset===0;offset+=chunkSize){const part=file.slice(offset,Math.min(file.size,offset+chunkSize)),complete=offset+part.size>=file.size,response=await fetch(config.url.replace(/\/$/,'')+'/school/profile-files/'+entry.id+'?complete='+complete,{method:'PATCH',credentials:'include',headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/octet-stream'},body:part}),result=await readApiJson(response);if(!response.ok)throw new Error(result.message||'圖片上傳失敗');onProgress(file.size?Math.min(100,Math.floor((offset+part.size)/file.size*100)):100);if(complete)return result.url;}
   },
   async login(email, password, portal, remember=false,captchaToken) {
-    token = null;
-    const result = await request("/login", { method: "POST", body: JSON.stringify({ email, password, portal, remember,...(captchaToken?{captchaToken}:{}) }) });
-    token = result.token;
-    return result.profile;
+    return exchangeLogin(signal=>withLoginSpan('backend',()=>request("/login", { method: "POST",signal, body: JSON.stringify({ email, password, portal, remember,...(captchaToken?{captchaToken}:{}) }) })));
   },
   logout() {
-    request("/logout", { method: "POST" }).catch(() => {});
-    token = null;
+    const previous=token;loginController?.abort();loginController=null;authGeneration++;token=null;reads.invalidate();
+    if(previous)logoutPending=request('/logout',{method:'POST',headers:{Authorization:'Bearer '+previous}}).catch(()=>{});
+    return logoutPending;
   },
   async changePassword(value){const result=await request("/account/password",{method:"POST",body:JSON.stringify(value)});token=result.token;return result.profile;},
   async list() {
@@ -182,6 +198,7 @@ export const cloud = {
     await request("/announcements/" + encodeURIComponent(id), { method: "DELETE" });
   },
   status() { return request("/admin/status"); },
+  loginPerformance(){return request('/admin/login-performance');},
   me(signal){return request("/me",{signal});},
   saveProfile(value){return request("/me",{method:"PATCH",body:JSON.stringify(value)});},
   comments(id){return request("/announcements/"+encodeURIComponent(id)+"/comments");},

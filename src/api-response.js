@@ -40,7 +40,7 @@ export async function readApiJson(response,{report=true}={}){
   const error=systemError(response.status>=500?codeForStatus(response.status):response.ok?'SYS-API-002':'SYS-HOST-004',{status:response.status,requestId:response.headers.get('X-704-Request-ID')||''});
   throw report?reportSystemError(error):error;
  }
- if((response.status>=500||!response.ok&&Object.hasOwn(systemErrors,data?.supportCode))&&data?.code!=='SYSTEM_MAINTENANCE'){
+ if((response.status>=500||!response.ok&&Object.hasOwn(systemErrors,data?.supportCode))&&!['SYSTEM_MAINTENANCE','LOGIN_BUSY'].includes(data?.code)){
   const code=Object.hasOwn(systemErrors,data?.supportCode)?data.supportCode:codeForStatus(response.status);
   const error=systemError(code,{status:response.status,requestId:typeof data?.requestId==='string'?data.requestId:response.headers.get('X-704-Request-ID')||''});
   throw report?reportSystemError(error):error;

@@ -9,7 +9,7 @@ const ORIGIN='https://easonlin2013927.github.io';
 const MAX_BODY=4*1024*1024;
 const METHODS=['GET','POST','PUT','PATCH','DELETE','OPTIONS'];
 const ID='[0-9a-fA-F-]{36}';
-const paths=new RegExp(`^(?:/(?:health|login|logout|me)|/account/(?:password|security-code/request|providers(?:/(?:google|github|microsoft))?)|/auth/firebase|/auth/email/(?:verify-confirm|password-reset/(?:request|confirm|code/(?:verify|confirm)))|/public/(?:banner|auth-config)|/settings/(?:banner|marquee|maintenance|operations(?:/(?:test-email|maintenance-notice|retry-notifications|check))?)|/admin/(?:accounts(?:/${ID})?|status)|/(?:announcements|countdowns)(?:/${ID}(?:/comments(?:/${ID})?)?)?|/school/[a-z-]+(?:/${ID}(?:/(?:check|messages|members|leave|report|download|replies|remind|upload|validate|commit))?)?)$`);
+const paths=new RegExp(`^(?:/(?:health|login|logout|me)|/account/(?:password|security-code/request|providers(?:/(?:google|github|microsoft))?)|/auth/firebase|/auth/email/(?:verify-confirm|password-reset/(?:request|confirm|code/(?:verify|confirm)))|/public/(?:banner|auth-config)|/settings/(?:banner|marquee|maintenance|operations(?:/(?:test-email|maintenance-notice|retry-notifications|check))?)|/admin/(?:accounts(?:/${ID})?|status|login-performance)|/(?:announcements|countdowns)(?:/${ID}(?:/comments(?:/${ID})?)?)?|/school/[a-z-]+(?:/${ID}(?:/(?:check|messages|members|leave|report|download|replies|remind|upload|validate|commit))?)?)$`);
 function responseHeaders(origin){const h=new Headers({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin','Content-Type':'application/json; charset=utf-8'});if(origin===ORIGIN){h.set('Access-Control-Allow-Origin',ORIGIN);h.set('Access-Control-Allow-Credentials','true');h.set('Access-Control-Allow-Methods',METHODS.join(', '));h.set('Access-Control-Allow-Headers','Content-Type, Authorization, X-704-Restore-Token');h.set('Access-Control-Expose-Headers','Content-Disposition, Content-Length');h.set('Access-Control-Max-Age','600');}return h;}
 function error(status,message,headers,code='SYS-API-001',request){
  const requestId=headers.get('X-704-Request-ID');
@@ -33,7 +33,7 @@ export async function proxyRequest(request,{fetchUpstream=fetch,env={}}={}){
  if(new URL(request.url).pathname==='/public/error-reports')return handleErrorReport(request,env);
  const origin=request.headers.get('origin'),headers=responseHeaders(origin);
  headers.set('X-704-Request-ID',crypto.randomUUID());
- headers.set('Access-Control-Expose-Headers','Content-Disposition, Content-Length, X-704-Request-ID, X-704-Error-Code');
+ headers.set('Access-Control-Expose-Headers','Content-Disposition, Content-Length, X-704-Request-ID, X-704-Error-Code, Retry-After');
  const fail=(status,code,message=systemErrors[code]?.message)=>error(status,message,headers,code,request);
  if(origin&&origin!==ORIGIN)return fail(403,'SYS-REQ-002','來源不被允許');
  const url=new URL(request.url);
@@ -75,6 +75,9 @@ export async function proxyRequest(request,{fetchUpstream=fetch,env={}}={}){
   if(upstream.ok&&url.pathname==='/public/banner')result.maintenance=mergeMaintenance(result.maintenance,schedule);
   if(upstream.ok&&url.pathname==='/me'&&request.method==='GET'&&schedule?.active&&result.role!=='admin')return maintenanceBlocked(schedule,headers);
   if(upstream.ok&&url.pathname==='/me'&&request.method==='GET'&&operationsUnavailable&&result.role!=='admin')return fail(503,'SYS-API-005');
+  if(upstream.status===503&&result.code==='LOGIN_BUSY'){
+   headers.set('Retry-After','3');return new Response(JSON.stringify({code:'LOGIN_BUSY',message:'目前登入人數較多，請稍候再試。',retryAfter:3}),{status:503,headers});
+  }
   if(upstream.status>=500&&result.code!=='SYSTEM_MAINTENANCE')return fail(upstream.status<=599?upstream.status:502,codeForStatus(upstream.status));
   if(['/login','/account/password','/auth/firebase'].includes(url.pathname)&&upstream.ok){if(/^[0-9a-f]{64}$/.test(result.token||'')){headers.append('Set-Cookie','__Host-704session=; Path=/; Secure; HttpOnly; SameSite=None; Max-Age=0');headers.append('Set-Cookie',`__Host-704session=${result.token}; Path=/; Secure; HttpOnly; SameSite=None; Partitioned${result.remembered?'; Max-Age=34560000':''}`);}return new Response(JSON.stringify(result),{status:upstream.status,headers});}
   if(url.pathname==='/logout'){headers.append('Set-Cookie','__Host-704session=; Path=/; Secure; HttpOnly; SameSite=None; Partitioned; Max-Age=0');headers.append('Set-Cookie','__Host-704session=; Path=/; Secure; HttpOnly; SameSite=None; Max-Age=0');}

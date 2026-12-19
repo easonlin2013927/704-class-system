@@ -1,4 +1,11 @@
-import {backupMarkup,mountBackupTools} from './backup-ui.js';
+import {withLoginSpan,loginPerformanceSnapshot} from './login-performance.js';
+let backupMarkup,mountBackupTools,mountClassroomPermissions,mountAccountProviders,mountMailboxes,mountMailTest,schoolNav,mountSchool,loadStudentHome;
+let disposeSchool=()=>{},featuresLoading;
+function loadLoginFeatures(){
+ return featuresLoading??=withLoginSpan('features',()=>import('./login-features.js')).then(features=>{
+  ({backupMarkup,mountBackupTools,mountClassroomPermissions,mountAccountProviders,mountMailboxes,mountMailTest,schoolNav,mountSchool,disposeSchool,loadStudentHome}=features);
+ }).catch(error=>{featuresLoading=null;throw error;});
+}
 import {openDialog,closeDialog} from './dialog-motion.js';
 import {maintenanceMessage,mountMaintenanceSettings} from './maintenance.js';
 import {prepareLogin,loginBlocked} from './login-preparation.js';
@@ -12,18 +19,13 @@ import {syncSidebarNavigation} from './sidebar-nav.js';
 import {initVideoInteractions,videoEntrance,renderFlowDiagram} from './video-interactions.js';
 initUIMotion(document);
 initVideoInteractions(document,{onSearch:query=>navigateSchool('search',{query})});
-import {mountClassroomPermissions} from './classroom-permissions.js';
-import {mountAccountProviders} from './account-providers.js';
 import {sanitizeHtml,stripHtml} from './rich-html.js';
 import { cloud } from "./cloud.js";
 import { mountProviderLogin } from "./firebase-auth.js";
 import {mountLoginCaptcha,preloadLoginCaptcha} from './login-captcha.js';
 import { initConnectivityGuard } from "./connectivity.js?v=0.46.0";
-import {mountMailboxes} from './mailboxes.js?v=0.46.0';
-import {mountMailTest} from './mail-test.js?v=0.46.0';
 import { portals, portalRole, portalAcceptsRole } from "./portal.js?v=0.46.0";
 import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.46.0";
-import {schoolNav,mountSchool,disposeSchool,loadStudentHome} from './school.js?v=0.46.0';
 import {lineIcon,bindIconMotion} from './interface-icons.js';
 import {isAppWindow,pwaDisplayModes} from './pwa.js';
 import {notify,confirmAction,promptLink} from './feedback.js';
@@ -280,6 +282,9 @@ async function finishLogin(profile,isCurrent) {
       initialLoginPreparation=null;
       const sequence=sessionRestoreSequence;
       isCurrent??=()=>sequence===sessionRestoreSequence;
+      const preparedAccess=cloud.school('permissions').catch(()=>null);
+      await loadLoginFeatures();
+      if(!isCurrent())return;
       if (!portalAcceptsRole(activeRole,profile.role)) throw new Error("帳號不屬於此登入入口，請使用管理員提供的正確連結。");
       const loading=cloud.loginData(profile,access=>{
         if(!isCurrent())return;
@@ -289,7 +294,7 @@ async function finishLogin(profile,isCurrent) {
         state.announcements=[];state.countdowns=[];
         state.selectedId=null;state.editingId=null;
         render();
-      });
+      },preparedAccess);
       try{
         const {preferences,mailboxes,announcements,countdowns}=await loading;
         if(!isCurrent()||state.session?.id!==profile.id)return;
@@ -376,7 +381,7 @@ function renderLoginForm(firstConfig) {
             <label class="check-option"><input type="checkbox" name="remember">記住我</label>
             <button class="primary-button wide" type="submit">登入系統 ${icon("arrow", 18)}</button>
           </form>
-          </fieldset>
+          </fieldset><p id="login-busy" class="helper" role="status" aria-live="polite" hidden></p>
           <p class="helper">${activeRole === "admin" ? "使用維護人員專用帳號登入。" : "使用教師或管理員提供的帳號登入。公告儲存於雲端。"}</p>
           ${activeRole!=='admin'?'<p class="helper">請安裝此應用程式：iPad／iPhone 在 Safari 按分享，再選「加入主畫面」；其他裝置可使用瀏覽器的安裝選項。</p>':''}
         </div>
@@ -386,10 +391,20 @@ function renderLoginForm(firstConfig) {
 
   mountPasswordRecovery(document.querySelector('.login-card'),activeRole);
   const loginComplete=async profile=>{await finishLogin(profile);if(state.session?.id===profile.id)toast('登入成功','success',{presentation:'banner'});};
-  const loginFailed=error=>{state.session=null;cloud.logout();toast(error.message,'error',{presentation:'banner',title:'登入失敗'});};
+  const loginFailed=error=>{
+   if(error.name==='AbortError'||error.code==='USER_CANCELLED')return;
+   if(error.code==='LOGIN_BUSY'){
+    const status=document.querySelector('#login-busy');if(!status)return;
+    const until=Date.now()+Math.min(30,Math.max(1,Number(error.retryAfter)||3))*1000;
+    const controls=[...document.querySelectorAll('#login-form [type="submit"],#google-login,#github-login,#microsoft-login')].filter(button=>!button.hidden&&(button.type==='submit'||typeof button.onclick==='function'));
+    controls.forEach(button=>{button.dataset.loginRetryUntil=String(until);button.disabled=true;});
+    const update=()=>{if(!status.isConnected)return;const remaining=Math.ceil((until-Date.now())/1000);status.hidden=false;status.textContent=remaining>0?`目前登入人數較多，請等待 ${remaining} 秒後再試。`:'可以重新嘗試登入；請先完成驗證。';if(remaining>0)setTimeout(update,250);else controls.forEach(button=>{delete button.dataset.loginRetryUntil;button.disabled=false;});};update();return;
+   }
+   state.session=null;cloud.logout();toast(error.message,'error',{presentation:'banner',title:'登入失敗'});
+  };
   let captcha;
   const loadConfig=()=>{
-    const config=firstConfig||cloud.authConfig(),verification={getToken:()=>captcha.getToken(),reset:()=>captcha.reset()};
+    const config=firstConfig||cloud.authConfig(),verification={getToken:()=>captcha.getToken(),waitForToken:()=>captcha.waitForToken(),reset:()=>captcha.reset()};
     firstConfig=null;
     for(const provider of ['google','github','microsoft'])mountProviderLogin(document.querySelector('#'+provider+'-login'), activeRole, loginComplete, loginFailed,provider,config,verification).catch(error=>toast(error.message,'error',{presentation:'banner',title:'登入服務暫時無法使用'}));
     return config;
@@ -400,12 +415,15 @@ function renderLoginForm(firstConfig) {
     if(activeRole!=='admin'&&state.banner.maintenance?.enabled)return;
     const data = new FormData(event.currentTarget);
     const button = event.currentTarget.querySelector('[type="submit"]');
+    if(button.disabled)return;
+    const others=[...document.querySelectorAll('#google-login,#github-login,#microsoft-login')].filter(control=>!control.disabled);
+    others.forEach(control=>control.disabled=true);
     button.disabled = true;
     try {
       const profile = await cloud.login(data.get("account"), data.get("password"), activeRole, data.has("remember"),captcha.getToken());
       await loginComplete(profile);
     } catch (error) { loginFailed(error); }
-    finally { captcha.reset();button.disabled = false; }
+    finally { captcha.reset();if(!button.dataset.loginRetryUntil)button.disabled = false;others.forEach(control=>{if(!control.dataset.loginRetryUntil)control.disabled=false;}); }
   });
 }
 
@@ -452,7 +470,8 @@ function renderMaintenance() {
 
 function formatBytes(value){const n=Number(value||0);if(!n)return '0 B';const units=['B','KB','MB','GB','TB'],i=Math.min(Math.floor(Math.log(n)/Math.log(1024)),units.length-1);return `${(n/1024**i).toFixed(i?1:0)} ${units[i]}`;}
 function renderHealthCenter(){
- app.innerHTML=`${headerTemplate()}<main id="main-content" class="editor-shell health-center" tabindex="-1"><button class="back-button" id="health-back">${icon('back',18)} 返回首頁</button><div class="editor-heading"><span class="eyebrow dark">SYSTEM OPERATIONS</span><h1>系統健康與備份中心</h1><p>維護人員可查看 API、資料庫、通知服務與 1.8 TB 資料碟狀態，並下載完整備份或上傳還原。</p></div><p id="health-message" role="status">正在檢查系統…</p><div id="health-summary" class="summary-grid"></div><section class="editor-card"><div class="school-heading"><div><h2>服務健康</h2><p class="muted">資料每次重新整理都會即時檢查。</p></div><button class="secondary-button" id="refresh-health">重新檢查</button></div><div class="table-scroll"><table class="status-table"><tbody id="health-rows"></tbody></table></div></section>${backupMarkup()}<section class="editor-card"><div class="school-heading"><div><h2>備份紀錄</h2><p class="muted">請確認完整備份已下載到電腦。舊版 .json.gz 僅含資料表，不能直接上傳完整還原。</p></div></div><div class="table-scroll"><table class="status-table"><thead><tr><th>建立時間</th><th>狀態</th><th>內容</th><th>大小</th><th>操作</th></tr></thead><tbody id="backup-rows"></tbody></table></div></section></main>`;
+ app.innerHTML=`${headerTemplate()}<main id="main-content" class="editor-shell health-center" tabindex="-1"><button class="back-button" id="health-back">${icon('back',18)} 返回首頁</button><div class="editor-heading"><span class="eyebrow dark">SYSTEM OPERATIONS</span><h1>系統健康與備份中心</h1><p>維護人員可查看 API、資料庫、通知服務與 1.8 TB 資料碟狀態，並下載完整備份或上傳還原。</p></div><p id="health-message" role="status">正在檢查系統…</p><div id="health-summary" class="summary-grid"></div><section class="editor-card"><div class="school-heading"><div><h2>服務健康</h2><p class="muted">資料每次重新整理都會即時檢查。</p></div><button class="secondary-button" id="refresh-health">重新檢查</button></div><div class="table-scroll"><table class="status-table"><tbody id="health-rows"></tbody></table></div></section>${backupMarkup()}<section class="editor-card"><h2>登入效能診斷</h2><p class="muted">查看目前登入負載及此瀏覽器的階段計時；不包含帳號、密碼或驗證憑證。</p><button class="secondary-button" id="login-performance">讀取診斷</button><pre id="login-performance-result" style="white-space:pre-wrap;overflow-wrap:anywhere" role="status"></pre></section><section class="editor-card"><div class="school-heading"><div><h2>備份紀錄</h2><p class="muted">請確認完整備份已下載到電腦。舊版 .json.gz 僅含資料表，不能直接上傳完整還原。</p></div></div><div class="table-scroll"><table class="status-table"><thead><tr><th>建立時間</th><th>狀態</th><th>內容</th><th>大小</th><th>操作</th></tr></thead><tbody id="backup-rows"></tbody></table></div></section></main>`;
+ document.querySelector('#login-performance').onclick=async event=>{const button=event.currentTarget,output=document.querySelector('#login-performance-result');button.disabled=true;try{const server=await cloud.loginPerformance();if(output.isConnected)output.textContent=JSON.stringify({browser:loginPerformanceSnapshot(),server},null,2);}catch(error){if(output.isConnected)output.textContent=error.message;}finally{button.disabled=false;}};
  bindHeader();document.querySelector('#health-back').onclick=goHome;const message=document.querySelector('#health-message'),summary=document.querySelector('#health-summary'),rows=document.querySelector('#health-rows'),backups=document.querySelector('#backup-rows');
  const load=async()=>{try{const [h,list]=await Promise.all([cloud.school('health-center'),cloud.school('backups')]);summary.innerHTML=`<article class="summary-tile"><small>API</small><strong>正常</strong><span>已運作 ${Math.floor(h.api.uptime_seconds/3600)} 小時</span></article><article class="summary-tile"><small>資料庫</small><strong>${h.database.latency_ms} ms</strong><span>${formatBytes(h.database.size_bytes)}</span></article><article class="summary-tile"><small>資料碟可用空間</small><strong>${formatBytes(h.storage.free_bytes)}</strong><span>${escapeHtml(h.storage.path)}</span></article><article class="summary-tile"><small>外部通知</small><strong>${h.services.external_notifications?'開啟':'關閉'}</strong><span>Email ${h.services.email_configured?'已設定':'未設定'}</span></article>`;const info=[['檢查時間',formatDate(h.checked_at,true)],['執行主機',h.api.host],['平台',h.api.platform],['CPU',h.api.cpu],['記憶體',`${formatBytes(h.api.memory_used)} / ${formatBytes(h.api.memory_total)}`],['資料庫連線',`${h.database.connections.active} 使用中 / ${h.database.connections.total} 總計`],['帳號',h.counts.accounts],['公告',h.counts.announcements],['作業',h.counts.homework],['聊天訊息',h.counts.messages]];rows.innerHTML=info.map(([k,v])=>`<tr><th>${escapeHtml(String(k))}</th><td>${escapeHtml(String(v))}</td></tr>`).join('');backups.innerHTML=list.map(x=>`<tr><td>${formatDate(x.created_at,true)}</td><td><span class="status-badge ${x.status==='failed'?'disabled':''}">${x.status==='ready'?'可下載':x.status==='creating'?'建立中':'失敗'}</span></td><td>${x.format==='full-v2'?'完整備份':'舊版資料表備份'}：${x.table_count} 個資料表、${x.row_count} 筆資料、${x.file_count||0} 個附件${x.error?`<small>${escapeHtml(x.error)}</small>`:''}</td><td>${formatBytes(x.size_bytes)}</td><td>${x.status==='ready'?`<button class="secondary-button" data-backup-download="${x.id}" data-backup-name="${escapeHtml(x.file_name)}">下載</button>`:''}<button class="danger-button" data-backup-delete="${x.id}">刪除</button></td></tr>`).join('')||'<tr><td colspan="5">尚未建立備份。</td></tr>';message.textContent='';bindBackupActions();}catch(error){message.textContent=error.message;}};
  const bindBackupActions=()=>{backups.querySelectorAll('[data-backup-download]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const destination=window.showSaveFilePicker?await window.showSaveFilePicker({suggestedName:b.dataset.backupName||'704-backup.704backup'}):null;await cloud.downloadBackup(b.dataset.backupDownload,destination);toast(destination?'備份已儲存到指定位置':'備份已交由瀏覽器下載');}catch(error){toast(error.message,'error');}finally{b.disabled=false;}});backups.querySelectorAll('[data-backup-delete]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await cloud.school(`backups/${b.dataset.backupDelete}`,'DELETE');await load();}catch(error){toast(error.message,'error');b.disabled=false;}});};

@@ -11,9 +11,14 @@ async function mail(env,event){
  return sendGmail(socket,{user:settings.user,authUser:settings.authUser,password:settings.password,to:env.MONITOR_EMAIL_TO},event);
 }
 export class OperationsControl{
- constructor(state,env){this.state=state;this.env=env;}
+ constructor(state,env){this.state=state;this.env=env;this.pending=Promise.resolve();}
  async fetch(request){
-  return this.state.blockConcurrencyWhile(async()=>{
+  // Schedule reads must not share the queue for external probes or SMTP.
+  if(new URL(request.url).pathname==='/schedule'){
+   const config=await this.state.storage.get('config')||initialConfig();
+   return Response.json(scheduleStatus(config.schedule));
+  }
+  const action=async()=>{
    try{
     let config=await this.state.storage.get('config')||initialConfig(),state=await this.state.storage.get('state')||emptyState();
     const path=new URL(request.url).pathname;
@@ -60,7 +65,8 @@ export class OperationsControl{
     }
     return Response.json({message:'找不到此功能'},{status:404});
    }catch(error){return Response.json({message:error.status?error.message:'外部監測服務暫時無法完成操作',code:error.code||'OPERATIONS_UNAVAILABLE'},{status:error.status||503});}
-  });
+  };
+  const result=this.pending.then(action);this.pending=result.catch(()=>{});return result;
  }
 }
 function getStore(env){return env.OPERATIONS_STORE.get(env.OPERATIONS_STORE.idFromName('operations-v1'));}

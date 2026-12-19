@@ -1,4 +1,5 @@
 import { cloud } from './cloud.js';
+import {withLoginSpan} from './login-performance.js';
 
 let loading;
 export const loginProviders={google:{name:'Google',logo:'./src/google-logo.png'},github:{name:'GitHub',logo:'./src/github-logo.svg'},microsoft:{name:'Microsoft',logo:'./src/microsoft-logo.svg'}};
@@ -16,9 +17,8 @@ export function providerButtonLabel(button,label,provider='google'){
 }
 function loadFirebase(config) {
   if (!loading) loading = (async () => {
-    const base = 'https://www.gstatic.com/firebasejs/12.6.0/';
-    const [app, sdk] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js')]);
-    const auth = sdk.initializeAuth(app.initializeApp(config, '704-google-login'), {
+    const sdk = await withLoginSpan('firebase-sdk',()=>import('./firebase-sdk.js'));
+    const auth = sdk.initializeAuth(sdk.initializeApp(config, '704-google-login'), {
       persistence: sdk.inMemoryPersistence,
       popupRedirectResolver: sdk.browserPopupRedirectResolver,
     });
@@ -38,7 +38,7 @@ export function providerLoginError(error,provider='google') {
     'auth/operation-not-allowed': `${name} 登入尚未啟用，請聯絡管理員。`,
     'auth/account-exists-with-different-credential': '此信箱已使用其他 Firebase 登入服務。請聯絡管理員確認供應商帳戶設定；系統不會自動合併帳號。',
   };
-  return new Error(messages[error.code] || error.message || `${name} 登入失敗，請稍後重試。`);
+  return Object.assign(new Error(messages[error.code] || error.message || `${name} 登入失敗，請稍後重試。`),{name:error.name||'Error',code:error.code,retryAfter:error.retryAfter});
 }
 
 export async function prepareFirebaseAuth(config){
@@ -54,7 +54,9 @@ export async function authorizeProviderAccount(sdk, auth, exchange,providerId='g
   const provider = providerId==='microsoft'?new sdk.OAuthProvider('microsoft.com'):providerId==='github'?new sdk.GithubAuthProvider():new sdk.GoogleAuthProvider();
   if(providerId==='google'||providerId==='microsoft')provider.setCustomParameters({ prompt: 'select_account' });
   try {
-    const result = await sdk.signInWithPopup(auth, provider);
+    // signInWithPopup is invoked synchronously from the click before awaiting.
+    const popup=sdk.signInWithPopup(auth, provider);
+    const result = await withLoginSpan('provider-popup',()=>popup);
     const token = await result.user.getIdToken();
     return await exchange(token);
   } finally {
@@ -95,6 +97,8 @@ export async function mountProviderLogin(button, portal, onProfile, onError,prov
   button.disabled = false;
   providerButtonLabel(button,`使用 ${name} 登入`,provider);
   button.onclick = async () => {
+    if(button.disabled)return;
+    const epoch=cloud.authEpoch();
     button.disabled = true;
     const otherButtons=[...document.querySelectorAll('#login-form [type="submit"],#google-login,#github-login,#microsoft-login')].filter(control=>control!==button&&!control.disabled);
     otherButtons.forEach(control=>control.disabled=true);
@@ -102,14 +106,24 @@ export async function mountProviderLogin(button, portal, onProfile, onError,prov
       const captchaToken=captcha?.getToken();
       const remember = !!document.querySelector('#login-form [name="remember"]')?.checked;
       const profile = await exchangeProviderLogin(firebase.sdk, firebase.auth, portal, remember,
-        (token, role, save,provider) => cloud.loginFirebase(token, role, save,provider,captchaToken),message=>{if(button.isConnected)button.textContent=message;},provider);
+        async(token, role, save,provider) => {
+          if(!button.isConnected||cloud.authEpoch()!==epoch)throw Object.assign(Error('登入操作已取消'),{name:'AbortError',code:'USER_CANCELLED'});
+          let fresh=captchaToken;
+          try{fresh=captcha?.getToken();}catch(error){
+            if(!captcha?.waitForToken)throw error;
+            if(button.isConnected)button.textContent='請重新完成「我不是機器人」驗證';
+            fresh=await captcha.waitForToken();
+          }
+          if(!button.isConnected||cloud.authEpoch()!==epoch)throw Object.assign(Error('登入操作已取消'),{name:'AbortError',code:'USER_CANCELLED'});
+          return cloud.loginFirebase(token, role, save,provider,fresh);
+        },message=>{if(button.isConnected)button.textContent=message;},provider);
       if (button.isConnected) await onProfile(profile);
     } catch (error) { onError(providerLoginError(error,provider)); }
     finally {
       captcha?.reset();
-      button.disabled = false;
+      if(!button.dataset.loginRetryUntil)button.disabled = false;
       providerButtonLabel(button,`使用 ${name} 登入`,provider);
-      otherButtons.forEach(control=>control.disabled=false);
+      otherButtons.forEach(control=>{if(!control.dataset.loginRetryUntil)control.disabled=false;});
     }
   };
 }

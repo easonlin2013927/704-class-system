@@ -1,4 +1,5 @@
 import {motionEnter} from './ui-motion.js';
+import {withLoginSpan} from './login-performance.js';
 
 let loading,sequence=0;
 
@@ -24,7 +25,9 @@ export function preloadLoginCaptcha(config){
 }
 
 export function mountLoginCaptcha(host,loadConfig){
- let disposed=false,ready=false,enabled=false,token='',widgetId=null,sdk,statusMotion;
+ let disposed=false,ready=false,enabled=false,token='',widgetId=null,sdk,statusMotion,tokenAt=0;
+ const waiters=new Set();
+ const finishWaiters=(error,value)=>{for(const waiter of waiters){clearTimeout(waiter.timer);error?waiter.reject(error):waiter.resolve(value);}waiters.clear();};
  host.setAttribute('role','group');
  host.innerHTML='<div class="login-captcha-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-8 3v6c0 4 8 9 8 9s8-5 8-9V6Z"/></svg><span data-captcha-heading>登入驗證</span></div><div class="login-captcha-widget" data-captcha-widget></div><div class="login-captcha-feedback"><svg class="login-captcha-status-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="captcha-state-ring" cx="10" cy="10" r="7"/><circle class="captcha-state-arc" cx="10" cy="10" r="7"/><circle class="captcha-state-dot" cx="10" cy="10" r="1"/><path class="captcha-state-check" d="m6.5 10 2.5 2.5 4.5-5"/><path class="captcha-state-cross" d="m7.5 7.5 5 5m0-5-5 5"/><path class="captcha-state-alert" d="M10 6.5v4M10 14h.01"/></svg><p class="helper" role="status" data-captcha-status></p></div><button type="button" class="secondary-button" data-captcha-retry hidden>重試驗證</button>';
  const widget=host.querySelector('[data-captcha-widget]'),status=host.querySelector('[data-captcha-status]'),retry=host.querySelector('[data-captcha-retry]');
@@ -41,11 +44,11 @@ export function mountLoginCaptcha(host,loadConfig){
    if(!enabled){ready=true;return;}
    if(!config.recaptcha.siteKey)throw new Error('驗證服務尚未設定完成，請聯絡管理員。');
    host.dataset.captchaSize=widget.clientWidth<304?'compact':'normal';
-   sdk=await loadRecaptcha();if(!connected())return;
+   sdk=await withLoginSpan('captcha-sdk',loadRecaptcha);if(!connected())return;
    const size=widget.clientWidth<304?'compact':'normal';host.dataset.captchaSize=size;
    widgetId=sdk.render(widget,{
     sitekey:config.recaptcha.siteKey,theme:'dark',size,
-    callback:value=>{if(connected()){token=value;setStatus('verified','驗證完成，可以登入。');retry.hidden=true;}},
+    callback:value=>{if(connected()){token=value;tokenAt=Date.now();finishWaiters(null,value);setStatus('verified','驗證完成，可以登入。');retry.hidden=true;}},
     'expired-callback':()=>{if(connected()){token='';setStatus('expired','驗證已過期，請重新勾選。');}},
     'error-callback':()=>{if(connected()){token='';setStatus('error','無法連接 Google 驗證，請重試。');retry.hidden=false;}},
    });
@@ -58,10 +61,16 @@ export function mountLoginCaptcha(host,loadConfig){
   getToken(){
    if(!connected()||!ready)throw new Error('驗證服務尚未就緒，請稍候或按「重試驗證」。');
    if(!enabled)return '';
-   if(!token){host.focus();throw new Error('請先完成「我不是機器人」驗證。');}
+   if(!token||Date.now()-tokenAt>100000){token='';host.focus();throw new Error('請先完成「我不是機器人」驗證。');}
    return token;
   },
   reset,
-  dispose(){reset();disposed=true;statusMotion?.cancel();retry.onclick=null;},
+  waitForToken(){
+   try{return Promise.resolve(this.getToken());}catch{}
+   if(!connected())return Promise.reject(Error('登入已取消'));
+   reset();host.focus();
+   return withLoginSpan('captcha-challenge',()=>new Promise((resolve,reject)=>{const waiter={resolve,reject};waiter.timer=setTimeout(()=>{waiters.delete(waiter);reject(Error('驗證等待逾時，請重新登入'));},90000);waiters.add(waiter);}));
+  },
+  dispose(){reset();disposed=true;finishWaiters(Error('登入已取消'));statusMotion?.cancel();retry.onclick=null;},
  };
 }

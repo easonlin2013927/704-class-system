@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 import {proxyRequest} from './proxy.mjs';
 const origin='https://easonlin2013927.github.io',base='https://example.workers.dev';
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=3600','Set-Cookie':'never=forward'}});
+
+test('login capacity is a local retry condition rather than a system failure page',async()=>{
+ const response=await proxyRequest(new Request(base+'/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({portal:'student'})}),{fetchUpstream:async()=>json({code:'LOGIN_BUSY'},503)});
+ assert.equal(response.status,503);assert.equal(response.headers.get('Retry-After'),'3');assert.equal(response.headers.get('Set-Cookie'),null);
+ const data=await response.json();assert.equal(data.code,'LOGIN_BUSY');assert.equal(data.supportCode,undefined);
+});
 test('maintenance settings preserve authorization, method and body',async()=>{
  for(const method of ['GET','PUT']){
   const body=method==='PUT'?JSON.stringify({enabled:true}):undefined;

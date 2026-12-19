@@ -6,10 +6,10 @@ import {runInNewContext} from 'node:vm';
 test('verification preloading is shared and skips disabled verification',async()=>{
  const scripts=[],window={};
  const source=readFileSync(new URL('./login-captcha.js',import.meta.url),'utf8')
-  .replace(/^import .*\n/,'').replaceAll('export function ','function ');
+  .replace(/^import .*\r?\n/gm,'').replaceAll('export function ','function ');
  const api=runInNewContext(source+'\n({preloadLoginCaptcha})',{
   window,document:{createElement:()=>({remove(){}}),head:{append:script=>scripts.push(script)}},
-  setTimeout,clearTimeout,motionEnter:()=>{},
+  setTimeout,clearTimeout,motionEnter:()=>{},withLoginSpan:(_,action)=>action(),
  });
  await api.preloadLoginCaptcha({recaptcha:{enabled:false}});
  assert.equal(scripts.length,0);

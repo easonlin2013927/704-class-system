@@ -7,6 +7,7 @@ const SYSTEM_FALLBACK_AUTH_HTML=SYSTEM_FALLBACK_HTML.replace('SYS-WEB-009','SYS-
 /* SYSTEM_FALLBACK_END */
 function systemFallback(kind='network'){return new Response(kind==='http'?SYSTEM_FALLBACK_HTTP_HTML:kind==='auth'?SYSTEM_FALLBACK_AUTH_HTML:SYSTEM_FALLBACK_HTML,{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});}
 const APP_SHELL = [
+  /* BUILD_ENTRY_CHUNKS */
   './',
   './index.html',
   './student/',

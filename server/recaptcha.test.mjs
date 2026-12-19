@@ -99,7 +99,11 @@ const handlerSource=serverSource.slice(serverSource.indexOf('const server = crea
 function routeFixture(captcha,maintenance={assertAccess:async()=>{}},role='student'){
  const events=[],account={id:'account_1',role,password_hash:'hash'};
  const handler=runInNewContext(handlerSource,{
-  createServer:callback=>callback,URL,console,portalAcceptsRole,origin:'https://app.example',body:async req=>req.data,
+  createServer:callback=>callback,URL,console,AbortController,portalAcceptsRole,origin:'https://app.example',body:async req=>req.data,
+  loginAdmission:{run:action=>action()},passwordAdmission:{run:action=>action()},loginMetrics:{span:(_,action)=>action()},
+  assertLoginAccess:role=>maintenance.assertAccess(role),completeLogin:async()=>{},
+  runLoginRequest:(_response,action)=>action(new AbortController().signal),
+  commitLoginSession:async options=>{events.push('account','session');return options.account;},
   recoveryBusy:()=>false,trackRequest:()=>{},ticketStatus:async()=>null,isDeviceNotificationPath,deviceNotificationsMessage,
   fail:(status,message,code)=>{throw Object.assign(new Error(message),{status,code});},
   recaptcha:{config:()=>captcha.config(),verify:async token=>{events.push('captcha');await captcha.verify(token);}},
@@ -112,7 +116,7 @@ function routeFixture(captcha,maintenance={assertAccess:async()=>{}},role='stude
  });
  async function request(path,method='POST',data={email:'student@example.com',password:'password',portal:'student',captchaToken:'proof'}){
   let status,result;
-  await handler({url:path,method,headers:{},data},{setHeader:()=>{},writeHead:value=>{status=value;},end:value=>{result=JSON.parse(value);}});
+  await handler({url:path,method,headers:{},data},{once:()=>{},setHeader:()=>{},writeHead:value=>{status=value;},end:value=>{result=JSON.parse(value);}});
   return {status,result};
  }
  return {request,events};
@@ -127,7 +131,7 @@ test('both login routes reject proof before password, Firebase or session work',
 });
 
 test('both login routes require successful proof before creating session',async()=>{
- for(const [path,expected] of [['/login',['captcha','account','password','session']],['/auth/firebase',['captcha','firebase','session']]]){
+ for(const [path,expected] of [['/login',['captcha','account','password','account','session']],['/auth/firebase',['captcha','firebase','account','session']]]){
   const {request,events}=routeFixture(fixture().captcha);
   assert.equal((await request(path)).status,200);
   assert.deepEqual(events,expected);

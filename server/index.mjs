@@ -2,7 +2,10 @@ import {uploadLimitsSchema} from './upload-limits.mjs';
 import {migrateFullBackup,ticketStatus,cleanupRestoreUploads} from './full-backup.mjs';
 import {recoveryBusy,trackRequest,runBackground} from './recovery-gate.mjs';
 import {createMaintenance,maintenanceSchema} from './maintenance.mjs';
-import {limitLogin,loginSource} from './login-limits.mjs';
+import {limitLogin,completeLogin,loginSource} from './login-limits.mjs';
+import {createLoginAdmission} from './login-admission.mjs';
+import {createLoginObservability} from './login-observability.mjs';
+import {commitLoginSession,runLoginRequest,loginCancelled} from './login-session.mjs';
 import {portalAcceptsRole} from './login-portals.mjs';
 import { createServer } from "node:http";
 import { hostname, platform, arch, cpus, totalmem, freemem, uptime } from "node:os";
@@ -32,6 +35,20 @@ const recaptcha=createRecaptcha();
 const accountEmail=createAccountEmail(db);
 const classroom=createClassroom(db);
 const maintenance=createMaintenance(db);
+const loginAdmission=createLoginAdmission();
+const passwordAdmission=createLoginAdmission({maxActive:2,maxQueued:16,maxWaitMs:10000});
+const loginMetrics=createLoginObservability();
+async function assertLoginAccess(role,signal){
+ if(signal?.aborted)throw loginCancelled(signal);
+ await maintenance.assertAccess(role);
+ if(role==='admin')return;
+ await loginMetrics.span('schedule',async()=>{
+  const response=await fetch(process.env.MAINTENANCE_SCHEDULE_URL||'https://704-operations-monitor.easonlin2013927.workers.dev/schedule',{signal:AbortSignal.any([signal||new AbortController().signal,AbortSignal.timeout(3000)]),cache:'no-store'});
+  if(!response.ok)throw Error('Schedule unavailable');const schedule=await response.json();
+  if(typeof schedule?.active!=='boolean')throw Error('Invalid schedule');
+  if(schedule.active)fail(503,'目前系統檢修中，請稍後再試','SYSTEM_MAINTENANCE');
+ });
+}
 const maintenanceNotices=createMaintenanceNotices(db);
 const categories = new Set(["important","academic","activity","general"]);
 const themes=new Set(["dark","light","ocean","forest","rose","amber","midnight","slate","notebook","lavender","brick","teal","mono","liquid-glass"]);
@@ -113,13 +130,18 @@ const server = createServer(async (req,res) => {
  if(path==='/auth/email/verify-confirm'&&req.method==='POST')return send(200,await accountEmail.confirmVerification(await body(req)));
  if(path==='/auth/firebase'&&req.method==='POST'){
  const data=await body(req);
- await maintenance.assertAccess(data.portal);
- await recaptcha.verify(data?.captchaToken);
+ return await runLoginRequest(res,signal=>loginMetrics.span('provider',()=>loginAdmission.run(async()=>{
+ await assertLoginAccess(data.portal,signal);
+ const limiter='provider:'+String(data.provider||'');const source=loginSource(req);
+ await limitLogin(db,limiter,source,240);
+ await loginMetrics.span('captcha',()=>recaptcha.verify(data?.captchaToken,signal));
  const binding=await firebaseAuth.login(data);
- await maintenance.assertAccess(binding.account.role);
+ await assertLoginAccess(binding.account.role,signal);
  const token=randomBytes(32).toString('hex');
- await db.query("insert into sessions704(token_hash,account_id,expires_at,user_agent,firebase_user_id,firebase_email,firebase_binding_id) values($1,$2,case when $3 then 'infinity'::timestamptz else now()+interval '8 hours' end,$4,$5,$6,$7)",[digest(token),binding.account.id,data.remember===true,String(req.headers['user-agent']||'').slice(0,500),binding.userId,binding.email,binding.bindingId]);
- return send(200,{token,remembered:data.remember===true,profile:profile(binding.account)});
+ const current=await commitLoginSession({db,account:binding.account,portal:data.portal,signal,tokenHash:digest(token),remember:data.remember===true,userAgent:String(req.headers['user-agent']||'').slice(0,500),binding,refund:client=>completeLogin(client,limiter,source)});
+ if(signal.aborted)throw loginCancelled(signal);
+ return send(200,{token,remembered:data.remember===true,profile:profile(current)});
+ },{signal})));
  }
  if (path === "/public/banner" && req.method === "GET") {
  const banner=(await db.query("select enabled,content from login_banner704 where id=1")).rows[0];
@@ -128,29 +150,37 @@ const server = createServer(async (req,res) => {
  }
  if (path === "/login" && req.method === "POST") {
  const data = await body(req);
- await maintenance.assertAccess(data.portal);
- await recaptcha.verify(data?.captchaToken);
  const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
- if (!email || typeof data.password !== "string") fail(400,"請輸入有效帳號密碼");
- await limitLogin(db,email,loginSource(req));
+ if (!email || email.length>320 || typeof data.password !== "string" || data.password.length>4096) fail(400,"請輸入有效帳號密碼");
+ return await runLoginRequest(res,signal=>loginMetrics.span('password',()=>loginAdmission.run(async()=>{
+ await assertLoginAccess(data.portal,signal);
+ const source=loginSource(req);
+ await limitLogin(db,email,source);
+ await loginMetrics.span('captcha',()=>recaptcha.verify(data?.captchaToken,signal));
 
  const account = (await db.query("select * from accounts704 where email=$1",[email])).rows[0];
- if (!account || !await verify(data.password,account.password_hash)) {
+ if (!account || !await passwordAdmission.run(()=>loginMetrics.span('password-work',()=>verify(data.password,account.password_hash)),{signal})) {
 
  fail(401,"帳號或密碼錯誤");
  }
 
  if(account.disabled) fail(403,"帳戶已停用，請聯絡教師或管理員");
  if (!portalAcceptsRole(data.portal,account.role)) fail(403,"帳號不屬於此登入入口");
- await maintenance.assertAccess(account.role);
+ await assertLoginAccess(account.role,signal);
  const token = randomBytes(32).toString("hex");
  if(data.remember!==undefined&&typeof data.remember!=='boolean')fail(400,"登入設定格式錯誤");
- await db.query("insert into sessions704(token_hash,account_id,expires_at,user_agent) values($1,$2,case when $3 then 'infinity'::timestamptz else now()+interval '8 hours' end,$4)",[digest(token),account.id,data.remember===true,String(req.headers['user-agent']||'').slice(0,500)]);
- return send(200,{token,remembered:data.remember===true,profile:profile(account)});
+ const current=await commitLoginSession({db,account,portal:data.portal,signal,tokenHash:digest(token),remember:data.remember===true,userAgent:String(req.headers['user-agent']||'').slice(0,500),refund:client=>completeLogin(client,email,source)});
+ if(signal.aborted)throw loginCancelled(signal);
+ return send(200,{token,remembered:data.remember===true,profile:profile(current)});
+ },{signal})));
  }
  const token = req.headers.authorization?.replace(/^Bearer /,"") || "";
  const user = (await db.query("select a.id,a.role,a.display_name,a.must_change_password,a.must_add_email,a.must_change_email,s.firebase_user_id,s.firebase_email,s.firebase_binding_id from sessions704 s join accounts704 a on a.id=s.account_id where s.token_hash=$1 and s.expires_at>now() and not a.disabled",[digest(token)])).rows[0];
  if (!user) fail(401,"登入已失效，請重新登入");
+ if(path==='/admin/login-performance'&&req.method==='GET'){
+ if(user.role!=='admin'||user.must_change_password||user.must_add_email||user.must_change_email)fail(403,'只有已完成帳號設定的管理員可以查看');
+ return send(200,loginMetrics.snapshot(db,loginAdmission,passwordAdmission));
+ }
  if(path==='/me'&&req.method==='GET')await maintenance.assertAccess(user.role);
  if(path!=='/logout')await firebaseAuth.validateLocal(user);
  user.permissions=await permissionsFor(user);
@@ -372,7 +402,7 @@ const server = createServer(async (req,res) => {
  if(error.code==='P0001'&&['上傳儲存配額已滿，請聯絡管理員','上傳次數過多，請十五分鐘後再試'].includes(error.message))error.status=429;
  if (!error.status) console.error("API/database operation failed");
  if(res.headersSent)res.destroy(error);
- else send(error.status || 503,{message:error.status ? error.message : "服務暫時無法使用，請稍後再試",...(["PASSWORD_CHANGE_REQUIRED","SECURITY_CODE_LOCKED","SECURITY_CODE_INVALID","SYSTEM_MAINTENANCE"].includes(error.code)?{code:error.code}:{})});
+ else {if(error.retryAfter)res.setHeader('Retry-After',String(error.retryAfter));send(error.status || 503,{message:error.status ? error.message : "服務暫時無法使用，請稍後再試",...(["PASSWORD_CHANGE_REQUIRED","SECURITY_CODE_LOCKED","SECURITY_CODE_INVALID","SYSTEM_MAINTENANCE","LOGIN_BUSY"].includes(error.code)?{code:error.code,retryAfter:error.retryAfter}:{})});}
  }
 });
 server.requestTimeout=30000;

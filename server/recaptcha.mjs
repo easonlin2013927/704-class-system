@@ -11,14 +11,14 @@ export function createRecaptcha({siteKey=process.env.RECAPTCHA_SITE_KEY||'',secr
  const enabled=Boolean(site||secret)||invalid;
  return {
   config:()=>({enabled,siteKey:site}),
-  async verify(captchaToken){
+  async verify(captchaToken,signal){
    if(invalid)unavailable();
    if(!enabled)return;
    if(typeof captchaToken!=='string'||!captchaToken.trim()||captchaToken.length>8192)fail(400,'請先完成「我不是機器人」驗證');
    let result;
    try{
     const response=await fetchImpl('https://www.google.com/recaptcha/api/siteverify',{
-     method:'POST',body:new URLSearchParams({secret,response:captchaToken}),signal:AbortSignal.timeout(8000)
+     method:'POST',body:new URLSearchParams({secret,response:captchaToken}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(8000)]):AbortSignal.timeout(8000)
     });
     if(response.status!==200)unavailable();
     result=await response.json();

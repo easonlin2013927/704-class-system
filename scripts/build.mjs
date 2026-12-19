@@ -34,16 +34,20 @@ await mkdir("dist/downloads", { recursive: true });
 await mkdir("dist/vendor", { recursive: true });
 await cp("node_modules/dompurify/dist/purify.es.mjs", "dist/vendor/dompurify.js");
 await cp("node_modules/dompurify/LICENSE", "dist/vendor/DOMPurify-LICENSE");
+await cp('docs/Firebase-LICENSE.txt','dist/vendor/Firebase-LICENSE.txt');
 
-await build({
-  entryPoints: [resolve("src/main.js")],
+const appBuild=await build({
+  entryPoints: {[assetBase]:resolve("src/main.js")},
   bundle: true,
   format: "esm",
+  splitting:true,
+  metafile:true,
+  chunkNames:'chunk-[name]-[hash]',
   minify: true,
   target: ["es2022"],
-  legalComments: "none",
+  legalComments: "linked",
   define: {__APP_VERSION__:JSON.stringify(version)},
-  outfile: resolve(`dist/assets/${assetBase}.js`),
+  outdir: resolve('dist/assets'),
 });
 
 await build({entryPoints:[resolve('src/auth-action.js')],bundle:true,format:'esm',minify:true,target:['es2022'],legalComments:'none',outfile:resolve(`dist/assets/auth-action-${version}.js`)});
@@ -85,7 +89,10 @@ html = html
 
 await writeFile("dist/index.html", html);
 await writeFile('dist/404.html',errorDocument('SYS-WEB-011',{version}));
-const serviceWorker=(await readFile('service-worker.js','utf8')).replaceAll('__BUILD_VERSION__',version).replace(/\/\* SYSTEM_FALLBACK_START \*\/[\s\S]*?\/\* SYSTEM_FALLBACK_END \*\//,`const SYSTEM_FALLBACK_HTML=${JSON.stringify(errorDocument('SYS-WEB-009',{version}))};const SYSTEM_FALLBACK_HTTP_HTML=${JSON.stringify(errorDocument('SYS-WEB-008',{version}))};const SYSTEM_FALLBACK_AUTH_HTML=${JSON.stringify(errorDocument('SYS-WEB-010',{version}))};`);
+const entryChunks=new Set();
+function collectEntryChunks(output){for(const dependency of appBuild.metafile.outputs[output]?.imports||[]){if(dependency.external||dependency.kind==='dynamic-import'||entryChunks.has(dependency.path))continue;entryChunks.add(dependency.path);collectEntryChunks(dependency.path);}}
+collectEntryChunks(`dist/assets/${assetBase}.js`);
+const serviceWorker=(await readFile('service-worker.js','utf8')).replaceAll('__BUILD_VERSION__',version).replace('/* BUILD_ENTRY_CHUNKS */',[...entryChunks].map(file=>JSON.stringify('./'+file.replace(/^dist\//,''))+',').join('\n')).replace(/\/\* SYSTEM_FALLBACK_START \*\/[\s\S]*?\/\* SYSTEM_FALLBACK_END \*\//,`const SYSTEM_FALLBACK_HTML=${JSON.stringify(errorDocument('SYS-WEB-009',{version}))};const SYSTEM_FALLBACK_HTTP_HTML=${JSON.stringify(errorDocument('SYS-WEB-008',{version}))};const SYSTEM_FALLBACK_AUTH_HTML=${JSON.stringify(errorDocument('SYS-WEB-010',{version}))};`);
 await writeFile('dist/service-worker.js',serviceWorker);
 await cp("src", "dist/src", { recursive: true });
 for(const page of ['about','privacy','terms'])await cp(page,`dist/${page}`,{recursive:true});
