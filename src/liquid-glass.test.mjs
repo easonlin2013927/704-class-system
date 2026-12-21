@@ -30,7 +30,7 @@ test('newly rendered cards gain optics, while pointer work is coalesced and stop
  const move=(x,y)=>{const event=new window.Event('pointermove',{bubbles:true});Object.assign(event,{clientX:x,clientY:y,pointerType:'mouse'});card.dispatchEvent(event);};
  move(40,50);move(60,90);flush();
  assert.equal(card.style.getPropertyValue('--x'),'50px');assert.equal(card.style.getPropertyValue('--y'),'70px');
- engine.dispose();move(100,100);flush();assert.equal(card.style.getPropertyValue('--x'),undefined);
+ engine.dispose();move(100,100);flush();assert.equal(card.style.getPropertyValue('--x'),'');
 });
 test('segmented indicator follows the selected button and settles without an observer loop',async()=>{
  const {document,flush,pending}=fixture();
@@ -50,5 +50,5 @@ test('reduced motion skips pointer tracking and controls retain checked values',
  const checkbox=document.querySelector('input[type="checkbox"]');checkbox.checked=true;
  const engine=createLiquidGlass(document),card=document.querySelector('.editor-card');
  const event=new window.Event('pointermove',{bubbles:true});Object.assign(event,{clientX:100,clientY:100,pointerType:'mouse'});card.dispatchEvent(event);flush();
- assert.equal(card.style.getPropertyValue('--x'),undefined);assert.equal(checkbox.checked,true);engine.dispose();assert.equal(checkbox.checked,true);
+ assert.equal(card.style.getPropertyValue('--x'),'');assert.equal(checkbox.checked,true);engine.dispose();assert.equal(checkbox.checked,true);
 });
