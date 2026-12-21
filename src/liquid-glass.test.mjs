@@ -40,7 +40,7 @@ test('segmented indicator follows the selected button and settles without an obs
  const engine=createLiquidGlass(document),indicator=nav.querySelector('.nav-indicator');
  assert.equal(indicator.style.transform,'translate(6px,6px)');
  buttons[0].setAttribute('aria-pressed','false');buttons[1].setAttribute('aria-pressed','true');
- await Promise.resolve();flush();assert.equal(indicator.style.transform,'translate(90px,6px)');
+ await Promise.resolve();await Promise.resolve();flush();assert.equal(indicator.style.transform,'translate(90px,6px)');
  assert.equal(indicator.style.width,'80px');engine.sync();assert.equal(nav.querySelectorAll('.nav-indicator').length,1);
  for(let i=0;i<4;i++){await Promise.resolve();flush();}
  assert.equal(pending(),0);engine.dispose();
@@ -51,4 +51,11 @@ test('reduced motion skips pointer tracking and controls retain checked values',
  const engine=createLiquidGlass(document),card=document.querySelector('.topbar');
  const event=new window.Event('pointermove',{bubbles:true});Object.assign(event,{clientX:100,clientY:100,pointerType:'mouse'});card.dispatchEvent(event);flush();
  assert.equal(card.style.getPropertyValue('--x'),'');assert.equal(checkbox.checked,true);engine.dispose();assert.equal(checkbox.checked,true);
+});
+test('async chrome receives glass material before the next animation frame',async()=>{
+ const {document}=fixture(),engine=createLiquidGlass(document),nav=document.createElement('nav');
+ nav.className='school-nav';document.body.append(nav);
+ await Promise.resolve();await Promise.resolve();
+ assert.equal(nav.classList.contains('liquid-glass'),true);
+ engine.dispose();
 });

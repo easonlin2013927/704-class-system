@@ -3,7 +3,7 @@
 const surfaces='.topbar,.school-nav,.settings-tabs,.format-toolbar,.create-options,.nav-more-panel,.form-dialog,.school-dialog,.sidebar-tooltip,.feedback-dialog,.segmented-control,.video-action-panel,.feedback-banner,.system-warning-notice,.bulk-toolbar,.batch-toolbar';
 export function createLiquidGlass(doc){
  const win=doc.defaultView,owned=new Set(),additions=new Set(),ranges=new Set(),navs=new Set();
- let disposed=false,scanFrame=0,pointerFrame=0,pointer=null;
+ let disposed=false,scanQueued=false,pointerFrame=0,pointer=null;
  const reduced=win.matchMedia?.('(prefers-reduced-motion: reduce)');
  const infrastructure=doc.createElement('div');infrastructure.dataset.glassInfrastructure='';
  infrastructure.innerHTML='<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:fixed;pointer-events:none"><defs><filter id="liquid-refraction" x="-4%" y="-4%" width="108%" height="108%"><feTurbulence type="fractalNoise" baseFrequency="0.006" numOctaves="1" seed="3" result="noise"/><feGaussianBlur in="noise" stdDeviation="2" result="softNoise"/><feDisplacementMap in="SourceGraphic" in2="softNoise" scale="2" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg><div class="ambient-wallpaper" aria-hidden="true"><i></i><i></i><i></i></div>';
@@ -38,7 +38,7 @@ export function createLiquidGlass(doc){
    align(nav);
   }
  }
- function schedule(){if(!scanFrame&&!disposed)scanFrame=win.requestAnimationFrame(()=>{scanFrame=0;sync();});}
+ function schedule(){if(scanQueued||disposed)return;scanQueued=true;queueMicrotask(()=>{scanQueued=false;if(!disposed)sync();});}
  function track(event){
   if(reduced?.matches||event.pointerType==='touch')return;
   const el=event.target.closest?.('.liquid-glass');if(!el)return;
@@ -57,7 +57,7 @@ export function createLiquidGlass(doc){
  sync();for(const nav of navs)resizeObserver?.observe(nav);
  doc.fonts?.ready.then(()=>{if(!disposed)schedule();});
  return {sync,dispose(){
-  disposed=true;observer.disconnect();resizeObserver?.disconnect();win.cancelAnimationFrame(scanFrame);win.cancelAnimationFrame(pointerFrame);
+  disposed=true;observer.disconnect();resizeObserver?.disconnect();win.cancelAnimationFrame(pointerFrame);
   doc.removeEventListener('pointermove',track);doc.removeEventListener('input',input);doc.removeEventListener('click',schedule);win.removeEventListener('resize',schedule);
   for(const [el,name] of owned){el.classList.remove(name);el.style.removeProperty('--x');el.style.removeProperty('--y');}
   for(const el of ranges)el.style.removeProperty('--range-progress');

@@ -23,7 +23,7 @@ function loadHomeData(){
 }
 function renderDeferredView(load,{reloadOnRetry=false}={}){
  const sequence=loginRenderSequence,id=state.session.id;
- app.innerHTML='<main class="boot-screen" role="status"><section><p>正在載入此功能…</p><p data-view-load-error hidden></p></section></main>';
+ if(!mountDeferredShell(app))app.innerHTML='<main class="boot-screen" role="status"><section><p>正在載入此功能…</p><p data-view-load-error hidden></p></section></main>';
  load().then(()=>{if(sequence===loginRenderSequence&&state.session?.id===id)render();}).catch(error=>{
   if(sequence!==loginRenderSequence||state.session?.id!==id)return;
   const message=app.querySelector('[data-view-load-error]');if(!message)return;
@@ -51,7 +51,8 @@ import { mountProviderLogin } from "./firebase-auth.js";
 import {mountLoginCaptcha,preloadLoginCaptcha} from './login-captcha.js';
 import { initConnectivityGuard } from "./connectivity.js?v=0.46.0";
 import { portals, portalRole, portalAcceptsRole } from "./portal.js?v=0.46.0";
-import { themes, applyTheme, prepareAvatar } from "./personalization.js?v=0.46.0";
+import { themes, applyTheme, prepareAvatar, syncThemeEffects } from "./personalization.js?v=0.46.0";
+import {mountSchoolShell,mountDeferredShell} from './school-shell.js';
 import {lineIcon,bindIconMotion} from './interface-icons.js';
 import {isAppWindow,pwaDisplayModes} from './pwa.js';
 import {notify,confirmAction,promptLink} from './feedback.js';
@@ -254,8 +255,9 @@ function loadLoginPreparation(role){
 function render() {
   const key=JSON.stringify([activeRole,state.session?.id,state.sessionRestore,state.settingsOpen?state.settingsTab:'',state.adminView,state.schoolView,state.selectedId,state.editingId,state.session?.must_change_password]);
   renderContent();
+  syncThemeEffects();
   const view=app.querySelector('main');
-  if(view)view.dataset.videoScope=key;
+  if(view){view.dataset.videoScope=key;if(state.session&&revealedSession===state.session.id)view.dataset.videoEntrance='stable';}
   if(!state.session){revealedSession=null;syncSidebarNavigation(app,null);}
   else if(!app.querySelector(':scope > .school-nav'))syncSidebarNavigation(app,state.session.id);
   if(key===previousViewKey)return;
@@ -580,7 +582,16 @@ function renderAccounts() {
 }
 
 function navigateSchool(view,create=null){state.schoolView=view;state.schoolCreate=create;state.selectedId=null;state.editingId=null;state.settingsOpen=false;state.adminView='dashboard';render();}
-function renderSchool(){const board=state.schoolView==='board';app.innerHTML=board?'<main id="main-content" class="board-scene-shell" tabindex="-1"><div id="school-page" style="height:100%"></div></main>':`${headerTemplate()}<main id="main-content" class="page-shell school-shell" tabindex="-1"><div id="school-page"></div></main>`;if(!board)bindHeader();mountSchool({node:document.querySelector('#school-page'),user:state.session,view:state.schoolView,create:state.schoolCreate,notify:toast,navigate:navigateSchool});state.schoolCreate=null;}
+function renderSchool(){
+ const board=state.schoolView==='board';
+ if(board)app.innerHTML='<main id="main-content" class="board-scene-shell" tabindex="-1"><div id="school-page" style="height:100%"></div></main>';
+ else{
+  const user=state.session,key=JSON.stringify([user.id,user.role,user.name,user.nickname,user.avatar_url,user.permissions,user.favorites,state.marquee]);
+  const reused=mountSchoolShell(app,{chrome:headerTemplate(),key,view:state.schoolView});
+  if(reused)syncSidebarNavigation(app,user.id);else bindHeader();
+ }
+ mountSchool({node:document.querySelector('#school-page'),user:state.session,view:state.schoolView,create:state.schoolCreate,notify:toast,navigate:navigateSchool});state.schoolCreate=null;
+}
 function goHome(){navigateSchool('today');}
 function bindSchoolNavigation(){
   syncSidebarNavigation(app,state.session?.id);

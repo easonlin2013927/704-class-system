@@ -6,7 +6,7 @@ const source=readFileSync(new URL('./main.js',import.meta.url),'utf8');
 const implementation=source.slice(source.indexOf('function renderDeferredView('),source.indexOf("import {openDialog"));
 test('finishing a deferred view never redraws a newer page or another account',async()=>{
  let renders=0,errors=0,resolve,reject;
- const ctx={loginRenderSequence:1,state:{session:{id:'a'}},app:{innerHTML:'',querySelector(){errors++;return null;}},render:()=>renders++};
+ const ctx={loginRenderSequence:1,state:{session:{id:'a'}},app:{innerHTML:'',querySelector(){errors++;return null;}},render:()=>renders++,mountDeferredShell:()=>false};
  runInNewContext(implementation+';globalThis.run=renderDeferredView;',ctx);
  ctx.run(()=>new Promise(r=>resolve=r));ctx.loginRenderSequence++;resolve();await new Promise(r=>setTimeout(r,0));assert.equal(renders,0);
  ctx.run(()=>new Promise((_,r)=>reject=r));ctx.state.session={id:'b'};reject(Error('stale'));await new Promise(r=>setTimeout(r,0));assert.equal(errors,0);

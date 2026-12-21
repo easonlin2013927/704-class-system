@@ -39,6 +39,9 @@ export async function videoEntrance(element,{initial=false,key=''}={}){
  if(media.matches){shellEntrances.get(shell)?.cancel();entrances.set(element,{key});return;}
  if(previous?.key===key)return;
  shellEntrances.get(shell)?.cancel();
+ // Routine navigation must not fade the entire content to 25% or trigger the
+ // nested card entrance observer. Initial sign-in keeps its separate reveal.
+ if(!initial){element.dataset.videoEntrance='stable';entrances.set(element,{key});return;}
  const doc=element.ownerDocument;let curtain;
  const animations=[],state={key,cancel:()=>{
   media.removeEventListener('change',finish);

@@ -15,6 +15,7 @@ export const themes = [
  {id:'liquid-glass',name:'Liquid Glass',description:'中性透明灰玻璃、柔和邊光與流動導覽，可選深色或亮色',bg:'#1c1c1e',surface:'#38383a',text:'#f5f5f7',accent:'#d4d4d6'},
 ];
 let glassRuntime,glassLoading;
+export function syncThemeEffects(){glassRuntime?.sync();}
 export function applyTheme(id){
  const glass=id==='liquid-glass'||id==='liquid-glass-light',root=document.documentElement;
  root.dataset.theme=glass?(id==='liquid-glass-light'?'light':'dark'):themes.some(theme=>theme.id===id)?id:'dark';
