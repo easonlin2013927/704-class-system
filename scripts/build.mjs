@@ -2,6 +2,7 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 import { resolve } from "node:path";
 import {errorDocument} from '../src/system-errors.js';
+import {eagerAssets} from './startup-assets.mjs';
 
 const packageData = JSON.parse(await readFile("package.json", "utf8"));
 const version = packageData.version;
@@ -49,6 +50,7 @@ const appBuild=await build({
   define: {__APP_VERSION__:JSON.stringify(version)},
   outdir: resolve('dist/assets'),
 });
+const eager=eagerAssets(appBuild.metafile.outputs,`dist/assets/${assetBase}.js`);
 
 await build({entryPoints:[resolve('src/auth-action.js')],bundle:true,format:'esm',minify:true,target:['es2022'],legalComments:'none',outfile:resolve(`dist/assets/auth-action-${version}.js`)});
 
@@ -73,10 +75,11 @@ await writeFile(
 );
 
 let html = await readFile("index.html", "utf8");
+html=html.replace('<!-- APP_MODULE_PRELOADS -->',eager.map(path=>`<link rel="modulepreload" href="./${path.replace(/^dist\//,'')}" />`).join('\n    '));
 const bootGuard=await build({entryPoints:[resolve('src/boot-guard.js')],bundle:true,format:'iife',minify:true,target:['es2022'],write:false,define:{__APP_VERSION__:JSON.stringify(version)}});
 html=html.replace('<!-- SYSTEM_BOOT_GUARD -->',`<script>${bootGuard.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')}</script>`);
 html = html
-  .replace(/^\s*<link rel="modulepreload"[^>]+>\s*$/gm, "")
+  .replace(/^\s*<link rel="modulepreload"[^>]+href="\.\/src\/[^>]+>\s*$/gm, "")
   .replace(/^\s*<link rel="stylesheet"[^>]+>\s*$/gm, "")
   .replace(
     /(<link rel="apple-touch-icon"[^>]+>)/,
@@ -89,9 +92,7 @@ html = html
 
 await writeFile("dist/index.html", html);
 await writeFile('dist/404.html',errorDocument('SYS-WEB-011',{version}));
-const entryChunks=new Set();
-function collectEntryChunks(output){for(const dependency of appBuild.metafile.outputs[output]?.imports||[]){if(dependency.external||dependency.kind==='dynamic-import'||entryChunks.has(dependency.path))continue;entryChunks.add(dependency.path);collectEntryChunks(dependency.path);}}
-collectEntryChunks(`dist/assets/${assetBase}.js`);
+const entryChunks=new Set(eager.filter(path=>path!==`dist/assets/${assetBase}.js`));
 const serviceWorker=(await readFile('service-worker.js','utf8')).replaceAll('__BUILD_VERSION__',version).replace('/* BUILD_ENTRY_CHUNKS */',[...entryChunks].map(file=>JSON.stringify('./'+file.replace(/^dist\//,''))+',').join('\n')).replace(/\/\* SYSTEM_FALLBACK_START \*\/[\s\S]*?\/\* SYSTEM_FALLBACK_END \*\//,`const SYSTEM_FALLBACK_HTML=${JSON.stringify(errorDocument('SYS-WEB-009',{version}))};const SYSTEM_FALLBACK_HTTP_HTML=${JSON.stringify(errorDocument('SYS-WEB-008',{version}))};const SYSTEM_FALLBACK_AUTH_HTML=${JSON.stringify(errorDocument('SYS-WEB-010',{version}))};`);
 await writeFile('dist/service-worker.js',serviceWorker);
 await cp("src", "dist/src", { recursive: true });

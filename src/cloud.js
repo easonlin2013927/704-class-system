@@ -70,7 +70,7 @@ export const cloud = {
   },
   securityCode(action,data){return request('/account/security-code/'+action,{method:'POST',body:JSON.stringify(data),silent:true});},
   emailAction(action,data){return request('/auth/email/'+action,{method:'POST',body:JSON.stringify(data),silent:true});},
-  async loginData(profile,onAccess=()=>{},preparedAccess){
+  async loginData(profile,onAccess=()=>{},preparedAccess,{includeHome=true}={}){
     const restricted=profile.must_change_password||profile.must_add_email||profile.must_change_email;
     const accessReady=(preparedAccess||cloud.school('permissions')).catch(()=>null).then(access=>{onAccess(access);return access;});
     try{
@@ -78,10 +78,10 @@ export const cloud = {
       accessReady,
       cloud.school('preferences').catch(()=>null),
       profile.must_change_password?null:cloud.school('mailboxes').catch(()=>null),
-      restricted?[]:cloud.list(),
-      restricted?[]:cloud.countdowns(),
+      restricted||!includeHome?[]:cloud.list(),
+      restricted||!includeHome?[]:cloud.countdowns(),
     ]);
-    return {access,preferences,mailboxes,announcements,countdowns};
+    return {access,preferences,mailboxes,announcements,countdowns,homeIncluded:includeHome&&!restricted};
     }catch(error){await accessReady;throw error;}
   },
   authConfig(){return request('/public/auth-config');},

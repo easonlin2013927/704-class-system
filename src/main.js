@@ -1,17 +1,43 @@
 import {withLoginSpan,loginPerformanceSnapshot} from './login-performance.js';
+import {createViewResource} from './view-resource.js';
 let backupMarkup,mountBackupTools,mountClassroomPermissions,mountAccountProviders,mountMailboxes,mountMailTest,schoolNav,mountSchool,loadStudentHome;
+let operationsMarkup,mountOperations,mountMaintenanceSettings;
 let disposeSchool=()=>{},featuresLoading;
 function loadLoginFeatures(){
  return featuresLoading??=withLoginSpan('features',()=>import('./login-features.js')).then(features=>{
-  ({backupMarkup,mountBackupTools,mountClassroomPermissions,mountAccountProviders,mountMailboxes,mountMailTest,schoolNav,mountSchool,disposeSchool,loadStudentHome}=features);
+  ({schoolNav,mountSchool,disposeSchool,loadStudentHome}=features);
  }).catch(error=>{featuresLoading=null;throw error;});
 }
+const settingsResource=createViewResource(),homeResource=createViewResource();
+function loadSettingsFeatures(){return settingsResource.load('settings',async()=>{
+ const features=await import('./settings-features.js');
+ ({backupMarkup,mountBackupTools,mountClassroomPermissions,mountAccountProviders,mountMailboxes,mountMailTest,operationsMarkup,mountOperations,mountMaintenanceSettings}=features);
+});}
+function homeResourceKey(){return JSON.stringify([state.session?.id,cloud.authEpoch()]);}
+function loadHomeData(){
+ const key=homeResourceKey(),id=state.session?.id;
+ return homeResource.load(key,async()=>{
+  const [announcements,countdowns]=await Promise.all([cloud.list(),cloud.countdowns()]);
+  if(state.session?.id===id&&homeResourceKey()===key){state.announcements=announcements;state.countdowns=countdowns;}
+ });
+}
+function renderDeferredView(load,{reloadOnRetry=false}={}){
+ const sequence=loginRenderSequence,id=state.session.id;
+ app.innerHTML='<main class="boot-screen" role="status"><section><p>正在載入此功能…</p><p data-view-load-error hidden></p></section></main>';
+ load().then(()=>{if(sequence===loginRenderSequence&&state.session?.id===id)render();}).catch(error=>{
+  if(sequence!==loginRenderSequence||state.session?.id!==id)return;
+  const message=app.querySelector('[data-view-load-error]');if(!message)return;
+  message.hidden=false;message.textContent=error.message||'載入失敗，請稍後再試。';
+  const retry=document.createElement('button');retry.textContent='重新載入';retry.onclick=()=>reloadOnRetry?location.reload():render();message.after(retry);
+  const back=document.createElement('button');back.textContent='返回今天';back.onclick=()=>navigateSchool('today');retry.after(back);
+ });
+}
 import {openDialog,closeDialog} from './dialog-motion.js';
-import {maintenanceMessage,mountMaintenanceSettings} from './maintenance.js';
+import {maintenanceMessage} from './maintenance-public.js';
 import {prepareLogin,loginBlocked} from './login-preparation.js';
 import {initSystemFailureGuard} from './system-failure.js';
 import {systemError} from './system-errors.js';
-import {operationsMarkup,mountOperations,maintenanceDescription,maintenanceNotice} from './operations-ui.js';
+import {maintenanceDescription,maintenanceNotice} from './operations-public.js';
 import {mountPasswordRecovery} from './password-recovery.js';
 import {initUIMotion,motionRemove} from './ui-motion.js';
 import {requestSecurityCode} from './otp.js';
@@ -260,11 +286,14 @@ function renderContent() {
   if (!state.session && state.sessionRestore!=='ready') return renderSessionRestore();
   if (!state.session) return renderLogin();
   if (state.session.must_change_password) return renderPasswordChange();
+  const needsSettings=state.settingsOpen||state.session.must_add_email||state.session.must_change_email||(state.adminView==='accounts'&&state.session.permissions?.accounts)||(state.adminView==='health'&&state.session.role==='admin'&&state.session.permissions?.site_settings);
+  if(needsSettings&&!settingsResource.ready('settings'))return renderDeferredView(loadSettingsFeatures,{reloadOnRetry:true});
   if(state.session.must_add_email||state.session.must_change_email){state.settingsOpen=true;state.settingsTab='account';return renderStudentAccount();}
   if (state.settingsOpen) return renderSettings();
   if (state.adminView === "accounts" && state.session.permissions?.accounts) return renderAccounts();
   if (state.adminView === "health" && state.session.role==='admin'&&state.session.permissions?.site_settings) return renderHealthCenter();
   if (state.schoolView !== 'home') return renderSchool();
+  if(!homeResource.ready(homeResourceKey()))return renderDeferredView(loadHomeData);
   if (state.editingId !== null) return renderEditor();
   if (state.selectedId) return renderDetail();
   return renderDashboard();
@@ -292,11 +321,12 @@ async function finishLogin(profile,isCurrent) {
         state.session={...profile,name:profile.display_name,permissions:access?.permissions||{},favorites:[]};
         state.schoolView='today';state.loginLoading=true;
         state.announcements=[];state.countdowns=[];
+        homeResource.clear();
         state.selectedId=null;state.editingId=null;
         render();
-      },preparedAccess);
+      },preparedAccess,{includeHome:false});
       try{
-        const {preferences,mailboxes,announcements,countdowns}=await loading;
+        const {preferences,mailboxes}=await loading;
         if(!isCurrent()||state.session?.id!==profile.id)return;
         const favorites=preferences?.favorites||[],favoritesChanged=JSON.stringify(state.session.favorites)!==JSON.stringify(favorites);
         state.session.favorites=favorites;
@@ -312,7 +342,6 @@ async function finishLogin(profile,isCurrent) {
           (key?next.querySelector(`[data-nav-key="${CSS.escape(key)}"]`):toggle?next.querySelector('[data-sidebar-toggle]'):summary?next.querySelector('summary'):null)?.focus({preventScroll:true});
         });
         if(mailboxes&&!mailboxes.some(x=>x.verified)&&!state.settingsOpen&&state.schoolView==='home'&&state.editingId===null&&!state.selectedId){state.settingsOpen=true;state.settingsTab='account';render();}
-        state.announcements=announcements;state.countdowns=countdowns;
       }catch(error){if(isCurrent()&&state.session?.id===profile.id)toast(error.message,'error');}
       if(!isCurrent()||state.session?.id!==profile.id)return;
       state.loginLoading=false;

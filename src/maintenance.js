@@ -1,4 +1,4 @@
-export const maintenanceMessage='系統目前檢修中，請稍後再試';
+export {maintenanceMessage} from './maintenance-public.js';
 
 export async function mountMaintenanceSettings(host,cloud) {
   const toggle=host.querySelector('input');

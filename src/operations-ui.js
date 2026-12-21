@@ -1,16 +1,7 @@
 import {setMotionBusy} from './ui-motion.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const taipeiTime=value=>value?new Date(value).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'尚無紀錄';
-export function maintenanceDescription(banner){
- const plan=banner?.maintenance?.schedule;
- if(plan?.active)return `${plan.reason}。預計恢復：${taipeiTime(plan.endsAt)}（台北時間）。`;
- return '檢修結束後即可重新登入。';
-}
-export function maintenanceNotice(banner){
- const plan=banner?.maintenance?.schedule;
- if(!plan?.upcoming)return '';
- return `<aside class="maintenance-plan-notice" role="status"><strong>系統檢修預告</strong><p>${escape(plan.reason)}</p><p>${escape(taipeiTime(plan.startsAt))} 至 ${escape(taipeiTime(plan.endsAt))}（台北時間）</p></aside>`;
-}
+import {taipeiTime} from './operations-public.js';
+export {taipeiTime,maintenanceDescription,maintenanceNotice} from './operations-public.js';
 export function operationsMarkup(){return `<section class="editor-card" id="operations-settings"><h2>外部監測、備份與檢修排程</h2><p class="muted">監測與排程由主機以外的服務執行。檢修排程期間僅管理員可登入；排程結束不會關閉手動檢修開關。</p><p data-ops-status role="status">載入中…</p><form data-ops-form hidden><label class="switch-row"><input name="monitorEnabled" type="checkbox"><span class="switch" aria-hidden="true"></span><span>啟用外部故障監測與通知</span></label><label class="switch-row"><input name="backupEnabled" type="checkbox"><span class="switch" aria-hidden="true"></span><span>監測備份是否逾期（不會停用電腦上的備份排程）</span></label><div data-ops-summary></div><hr><h3>預定檢修</h3><label class="switch-row"><input name="scheduleEnabled" type="checkbox"><span class="switch" aria-hidden="true"></span><span>啟用這次檢修排程</span></label><label>開始時間（台北 UTC+8）<input name="startsAt" type="datetime-local"></label><label>預計結束時間（台北 UTC+8）<input name="endsAt" type="datetime-local"></label><label>公開檢修原因<textarea name="reason" maxlength="280" rows="3" placeholder="例如：更新主機與驗證資料備份"></textarea></label><p class="helper">寄送檢修通知使用已儲存的排程或目前的檢修模式，並寄往已驗證的電子郵件信箱。修改排程後請先儲存。原因會顯示在登入頁，請勿填入學生資料、帳密或主機內部資訊。預計時間不是恢復服務的保證。</p><button class="primary-button" type="submit">儲存監測與排程</button><button class="secondary-button" type="button" data-ops-notice data-motion-managed>寄送檢修通知</button><button class="secondary-button" type="button" data-ops-refresh>重新整理狀態</button><button class="secondary-button" type="button" data-ops-retry>重試失敗通知</button></form></section>`;}
 const inputTime=value=>value?new Date(Date.parse(value)+8*3600000).toISOString().slice(0,16):'';
 export async function mountOperations(host,cloud){

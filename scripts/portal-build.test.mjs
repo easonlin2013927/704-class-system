@@ -4,6 +4,17 @@ import {readFile,access} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import {resolve} from 'node:path';
 
+test('HTML preloads eager modules early without downloading optional settings or provider SDK',async()=>{
+ const html=await readFile('dist/index.html','utf8'),worker=await readFile('dist/service-worker.js','utf8');
+ const context={self:{addEventListener(){}}};runInNewContext(worker+';globalThis.shell=APP_SHELL;',context);
+ const preloads=[...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(match=>match[1]);
+ const eager=context.shell.filter(path=>path.startsWith('./assets/')&&path.endsWith('.js'));
+ assert.deepEqual([...preloads].sort(),[...eager].sort());
+ assert.ok(html.indexOf('rel="modulepreload"')<html.indexOf('<script>'));
+ assert.doesNotMatch(preloads.join(' '),/settings-features|login-features|firebase-sdk|\.\/src\//);
+ assert.match(html,/rel="preconnect" href="https:\/\/704-announcement-api/);
+});
+
 test('built worker version matches the release and every install asset exists',async()=>{
  const pkg=JSON.parse(await readFile('package.json','utf8')),source=await readFile('dist/service-worker.js','utf8');
  const context={self:{addEventListener(){}}};runInNewContext(source+';globalThis.release=APP_VERSION;globalThis.shell=APP_SHELL;',context);

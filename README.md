@@ -1,5 +1,7 @@
 # 704班級系統
 
+v0.56.1 再改善[啟動與今天頁載入](docs/startup-speed.md)：必要模組並行預載、設定工具按需下載，登入資料準備由 5 個請求降為 3 個。API 與 Worker 沿用 v0.56.0。
+
 v0.56.0 改善[登入載入與集中登入保護](docs/login-performance.md)：登入後功能延後下載、三家登入 SDK 同來源載入、共用 IP 成功嘗試扣回、有限登入排隊及區域忙碌提示；檢修查詢不再等待監測寄信。
 
 [專案說明](README.md) · [更新紀錄](log.md) · [版本下載](https://github.com/easonlin2013927/704-class-system/releases)
