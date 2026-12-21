@@ -61,7 +61,7 @@ export async function videoEntrance(element,{initial=false,key=''}={}){
   if(initial){
    curtain=doc.createElement('div');curtain.className='video-entry-curtain';curtain.setAttribute('aria-hidden','true');doc.body.append(curtain);
    doc.addEventListener('click',interrupt,true);doc.addEventListener('focusin',interrupt,true);
-   reveal=animate(curtain,[{clipPath:'polygon(0 0,100% 0,100% 100%,0 100%,0 0)'},{clipPath:'polygon(100% 0,100% 0,100% 100%,0 100%,0 100%)',offset:.5},{clipPath:'polygon(100% 100%,100% 100%,100% 100%,100% 100%,100% 100%)'}],{duration:650,easing:'linear'});
+   reveal=animate(curtain,[{clipPath:'polygon(0 0,100% 0,100% 100%,0 100%,0 0)'},{clipPath:'polygon(100% 0,100% 0,100% 100%,0 100%,0 100%)',offset:.5},{clipPath:'polygon(100% 100%,100% 100%,100% 100%,100% 100%,100% 100%)'}],{duration:650,easing:doc.documentElement.dataset.style==='liquid-glass'?'cubic-bezier(.32,.72,0,1)':'linear'});
    const topbar=shell.querySelector('.topbar'),sidebar=shell.querySelector('.school-nav');
    if(topbar)animate(topbar,[{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:220});
    if(sidebar)animate(sidebar,[{opacity:0,transform:'translateX(-18px)'},{opacity:1,transform:'none'}],{duration:360,delay:30});

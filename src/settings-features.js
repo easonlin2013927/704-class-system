@@ -5,3 +5,4 @@ export {mountMailboxes} from './mailboxes.js';
 export {mountMailTest} from './mail-test.js';
 export {operationsMarkup,mountOperations} from './operations-ui.js';
 export {mountMaintenanceSettings} from './maintenance.js';
+export {glassModeMarkup,mountThemeChoices} from './theme-controls.js';

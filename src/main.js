@@ -1,7 +1,7 @@
 import {withLoginSpan,loginPerformanceSnapshot} from './login-performance.js';
 import {createViewResource} from './view-resource.js';
 let backupMarkup,mountBackupTools,mountClassroomPermissions,mountAccountProviders,mountMailboxes,mountMailTest,schoolNav,mountSchool,loadStudentHome;
-let operationsMarkup,mountOperations,mountMaintenanceSettings;
+let operationsMarkup,mountOperations,mountMaintenanceSettings,glassModeMarkup,mountThemeChoices;
 let disposeSchool=()=>{},featuresLoading;
 function loadLoginFeatures(){
  return featuresLoading??=withLoginSpan('features',()=>import('./login-features.js')).then(features=>{
@@ -11,7 +11,7 @@ function loadLoginFeatures(){
 const settingsResource=createViewResource(),homeResource=createViewResource();
 function loadSettingsFeatures(){return settingsResource.load('settings',async()=>{
  const features=await import('./settings-features.js');
- ({backupMarkup,mountBackupTools,mountClassroomPermissions,mountAccountProviders,mountMailboxes,mountMailTest,operationsMarkup,mountOperations,mountMaintenanceSettings}=features);
+ ({backupMarkup,mountBackupTools,mountClassroomPermissions,mountAccountProviders,mountMailboxes,mountMailTest,operationsMarkup,mountOperations,mountMaintenanceSettings,glassModeMarkup,mountThemeChoices}=features);
 });}
 function homeResourceKey(){return JSON.stringify([state.session?.id,cloud.authEpoch()]);}
 function loadHomeData(){
@@ -1006,7 +1006,8 @@ function renderPersonalization(){
  form.elements.nickname.addEventListener("input",preview);
  file.addEventListener("change",async()=>{if(!file.files[0])return;save.disabled=true;try{message.textContent='正在上傳頭像 0%';avatar=await cloud.uploadProfileFile('avatar',file.files[0],progress=>message.textContent=`正在上傳頭像 ${progress}%`);preview();message.textContent="頭像已上傳，請儲存其他個人化設定。";}catch(error){message.textContent=error.message;file.value="";}finally{save.disabled=false;}});
  document.querySelector("#remove-avatar").addEventListener("click",()=>{avatar="";file.value="";preview();});
- document.querySelectorAll("[data-theme-choice]").forEach(button=>button.addEventListener("click",()=>{theme=button.dataset.themeChoice;state.themePreview={accountId:state.session.id,theme};applyTheme(theme);message.textContent='風格已套用至本次登入的所有頁面；按「儲存系統風格」即可永久保存。';document.querySelectorAll("[data-theme-choice]").forEach(choice=>choice.setAttribute("aria-pressed",String(choice===button)));}));
+ document.querySelector('#theme-settings').insertAdjacentHTML('beforeend',glassModeMarkup());
+ mountThemeChoices(form,{initial:theme,onChange:value=>{theme=value;state.themePreview={accountId:state.session.id,theme};applyTheme(theme);message.textContent='風格已套用至本次登入的所有頁面；按「儲存系統風格」即可永久保存。';}});
  form.addEventListener("submit",async event=>{event.preventDefault();save.disabled=true;const accountId=state.session.id;try{const profile=await cloud.saveProfile({nickname:form.elements.nickname.value,theme,avatar_url:avatar});if(state.session?.id!==accountId)return;state.session={...state.session,...profile,name:profile.display_name};if(state.themePreview?.theme===profile.theme)state.themePreview=null;render();toast("個人化設定已儲存");}catch(error){message.textContent=error.message;}finally{save.disabled=false;}});
  const accountView=state.settingsTab==='account',notificationView=state.settingsTab==='notifications';
  document.querySelector('#profile-details').hidden=!accountView;

@@ -12,9 +12,23 @@ export const themes = [
  {id:'brick',name:'紅磚教室',description:'暖灰紙面、磚紅標記與深棕文字',bg:'#eee9e3',surface:'#fffaf3',text:'#3c302b',accent:'#985447'},
  {id:'teal',name:'青墨筆記',description:'淡青紙面、深青文字與青綠標記',bg:'#e7f0ee',surface:'#f9fcfa',text:'#193a38',accent:'#24756c'},
  {id:'mono',name:'黑白講義',description:'純淨灰階、高對比排版與黑色標記',bg:'#ececeb',surface:'#ffffff',text:'#202020',accent:'#3a3a3a'},
- {id:'liquid-glass',name:'Liquid Glass',description:'通透玻璃導覽、柔和光澤與清晰內容，跟隨系統明暗',bg:'#eef3fa',surface:'#ffffff',text:'#1d1d1f',accent:'#0071e3'},
+ {id:'liquid-glass',name:'Liquid Glass',description:'曲面折射、四層反射光與游標追光，可選深色或亮色',bg:'#151329',surface:'#555077',text:'#ffffff',accent:'#69caff'},
 ];
-export function applyTheme(id){document.documentElement.dataset.theme=themes.some(theme=>theme.id===id)?id:'dark';}
+let glassRuntime,glassLoading;
+export function applyTheme(id){
+ const glass=id==='liquid-glass'||id==='liquid-glass-light',root=document.documentElement;
+ root.dataset.theme=glass?(id==='liquid-glass-light'?'light':'dark'):themes.some(theme=>theme.id===id)?id:'dark';
+ if(glass)root.dataset.style='liquid-glass';else delete root.dataset.style;
+ if(!document.body)return;
+ if(!glass){glassRuntime?.dispose();glassRuntime=null;return;}
+ if(glassRuntime){glassRuntime.sync();return;}
+ // Keep the optical engine out of the default login download. A failed chunk
+ // leaves the CSS theme usable and is retried on the next explicit selection.
+ glassLoading??=import('./liquid-glass.js').finally(()=>{glassLoading=null;});
+ glassLoading.then(({createLiquidGlass})=>{
+  if(root.dataset.style==='liquid-glass'&&!glassRuntime)glassRuntime=createLiquidGlass(document);
+ }).catch(()=>{});
+}
 export async function prepareAvatar(file){
  if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw new Error('請選擇 PNG、JPEG 或 WebP 圖片');
  if(file.size>400*1024*1024)throw new Error('請選擇 400 MB 以內的圖片');
