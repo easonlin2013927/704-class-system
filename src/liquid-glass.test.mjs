@@ -59,3 +59,9 @@ test('async chrome receives glass material before the next animation frame',asyn
  assert.equal(nav.classList.contains('liquid-glass'),true);
  engine.dispose();
 });
+test('isolated settings categories retain a single glass selection indicator',()=>{
+ const {document}=fixture(),nav=document.createElement('nav');nav.className='settings-categories';nav.innerHTML='<button aria-current="page">個人化</button><button>帳號管理</button>';
+ nav.querySelector('button').getClientRects=()=>[{}];document.body.append(nav);
+ const engine=createLiquidGlass(document);engine.sync();
+ assert.equal(nav.classList.contains('liquid-glass'),true);assert.equal(nav.querySelectorAll('.nav-indicator').length,1);engine.dispose();
+});

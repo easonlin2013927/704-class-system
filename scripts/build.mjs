@@ -26,6 +26,7 @@ const styles = [
   "sidebar-nav.css",
   "navigation-motion.css",
   "liquid-glass.css",
+  "settings-categories.css",
 ];
 
 await rm("dist", { recursive: true, force: true });

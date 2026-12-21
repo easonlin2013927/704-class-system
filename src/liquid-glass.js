@@ -1,6 +1,6 @@
-﻿/* Optical chrome only: no accounts, requests, storage, or synthetic form changes. */
+/* Optical chrome only: no accounts, requests, storage, or synthetic form changes. */
 // Glass belongs to navigation/overlays. Content and previews must stay legible.
-const surfaces='.topbar,.school-nav,.settings-tabs,.format-toolbar,.create-options,.nav-more-panel,.form-dialog,.school-dialog,.sidebar-tooltip,.feedback-dialog,.segmented-control,.video-action-panel,.feedback-banner,.system-warning-notice,.bulk-toolbar,.batch-toolbar';
+const surfaces='.topbar,.school-nav,.settings-tabs,.settings-categories,.format-toolbar,.create-options,.nav-more-panel,.form-dialog,.school-dialog,.sidebar-tooltip,.feedback-dialog,.segmented-control,.video-action-panel,.feedback-banner,.system-warning-notice,.bulk-toolbar,.batch-toolbar';
 export function createLiquidGlass(doc){
  const win=doc.defaultView,owned=new Set(),additions=new Set(),ranges=new Set(),navs=new Set();
  let disposed=false,scanQueued=false,pointerFrame=0,pointer=null;
@@ -32,7 +32,7 @@ export function createLiquidGlass(doc){
   for(const el of doc.querySelectorAll('input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),select,textarea,.rich-editor'))mark(el,'liquid-input');
   for(const el of doc.querySelectorAll('.switch-row input[type="checkbox"]'))mark(el,'liquid-toggle');
   for(const el of doc.querySelectorAll('input[type="range"]')){mark(el,'liquid-slider');ranges.add(el);updateRange(el);}
-  for(const nav of doc.querySelectorAll('.settings-tabs,.segmented-control,.floating-nav')){
+  for(const nav of doc.querySelectorAll('.settings-tabs,.settings-categories,.segmented-control,.floating-nav')){
    mark(nav,'floating-nav');if(!navs.has(nav)){navs.add(nav);resizeObserver?.observe(nav);}
    if(!nav.querySelector(':scope > .nav-indicator')){const el=doc.createElement('span');el.className='nav-indicator';el.setAttribute('aria-hidden','true');nav.append(el);additions.add(el);}
    align(nav);

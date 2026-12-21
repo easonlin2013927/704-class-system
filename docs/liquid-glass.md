@@ -1,10 +1,14 @@
-# Liquid Glass 修正說明（v0.57.2）
+# Liquid Glass 修正說明（v0.57.3）
 
 固定入口：https://easonlin2013927.github.io/704-class-system/
 
 在「設定 → 個人化 → 系統風格」選擇 **Liquid Glass**，選擇「深色玻璃」或「亮色玻璃」後儲存。預設仍為曜石工作台，既有明暗設定沿用。
 
 ## 截圖問題與原因
+
+v0.57.3 處理分類列仍遮住標題的追加回報。設定入口改用獨立的 `settings-categories`，不再共用其他課務工具的 sticky `settings-tabs`。元件在正常文件流保留高度，明確指定實體 `top:0`、relative 與無 transform 的定位契約，並保留分類列與標題的間距。亮暗主題與玻璃引擎都使用同一個元件；角色分類可見性及按鈕事件保持原本邏輯。
+
+前一版檢查線上 CSS 是否含有 inset 重設，無法證明實際畫面沒有重疊。本次新增 `scripts/settings-layout.test.mjs`：以實際 settingsTabs 輸出檢查角色分類，再解析完整建置 CSS，確認深／亮玻璃模式的明確定位約束，以及元件不再匹配舊分頁類別。這是排版契約檢查，仍不等同於瀏覽器像素或幾何驗收。
 
 v0.57.2 針對新增截圖處理兩個來源：設定分頁雖改成 relative，仍繼承 sticky 的 `top`，因此視覺位置向下偏移而覆蓋標題；一般導覽會重建整個工作台、將主內容從 25% 透明度淡入，且新玻璃節點等到下一動畫幀才套材質，合起來造成閃爍。
 
@@ -28,7 +32,7 @@ v0.57.2 針對新增截圖處理兩個來源：設定分頁雖改成 relative，
 
 ## 載入、驗證與限制
 
-光學互動程式只在選用 Liquid Glass 時載入，切回其他風格時完整移除事件及注入元素。設定儲存於伺服器帳號；前端 v0.57.2 沿用 API v0.57.0、Worker v0.56.0，無資料表或登入流程變更。
+光學互動程式只在選用 Liquid Glass 時載入，切回其他風格時完整移除事件及注入元素。設定儲存於伺服器帳號；前端 v0.57.3 沿用 API v0.57.0、Worker v0.56.0，無資料表或登入流程變更。
 
 `node --test src/liquid-regression.test.mjs src/navigation-transition.test.mjs src/liquid-glass.test.mjs src/liquid-theme.test.mjs src/theme-controls.test.mjs` 驗證折射 DOM 層級、內容與預覽排除、切換清理、亮暗控制與選取動畫幾何；發布同時執行完整既有 CI、建置及四個入口資源檢查。
 
