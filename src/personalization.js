@@ -12,7 +12,7 @@ export const themes = [
  {id:'brick',name:'紅磚教室',description:'暖灰紙面、磚紅標記與深棕文字',bg:'#eee9e3',surface:'#fffaf3',text:'#3c302b',accent:'#985447'},
  {id:'teal',name:'青墨筆記',description:'淡青紙面、深青文字與青綠標記',bg:'#e7f0ee',surface:'#f9fcfa',text:'#193a38',accent:'#24756c'},
  {id:'mono',name:'黑白講義',description:'純淨灰階、高對比排版與黑色標記',bg:'#ececeb',surface:'#ffffff',text:'#202020',accent:'#3a3a3a'},
- {id:'liquid-glass',name:'Liquid Glass',description:'曲面折射、四層反射光與游標追光，可選深色或亮色',bg:'#151329',surface:'#555077',text:'#ffffff',accent:'#69caff'},
+ {id:'liquid-glass',name:'Liquid Glass',description:'中性透明灰玻璃、柔和邊光與流動導覽，可選深色或亮色',bg:'#1c1c1e',surface:'#38383a',text:'#f5f5f7',accent:'#d4d4d6'},
 ];
 let glassRuntime,glassLoading;
 export function applyTheme(id){

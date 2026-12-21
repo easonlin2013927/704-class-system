@@ -1,3 +1,4 @@
+import {navigationTransition} from './navigation-transition.js';
 let currentAccount=null,collapsed=false,cleanup=null,selection=null;
 
 export function syncSidebarNavigation(app,accountId){
@@ -66,8 +67,8 @@ export function syncSidebarNavigation(app,accountId){
  const target=place();
  if(target&&previous&&previous.key!==selection.key&&!reduced.matches&&visible(target)){
   const from=previous.rect,sameRegion=previous.region===selection.region;
-  const frames=visible(from)&&sameRegion?[{transform:`translate(${from.x-target.x}px,${from.y-target.y}px) scale(${from.width/target.width},${from.height/target.height})`},{transform:'none'}]:[{opacity:0},{opacity:1}];
-  animation=marker.animate(frames,{duration:220,easing:'cubic-bezier(.22,.61,.36,1)'});
+  const motion=navigationTransition(from,target,{liquid:document.documentElement.dataset.style==='liquid-glass',canMove:visible(from),sameRegion});
+  animation=marker.animate(motion.frames,motion.options);
   animation.onfinish=()=>{animation=null;place();};
  }
  // Follow the short selection and panel transitions without a permanent frame loop.

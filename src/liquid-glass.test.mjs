@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {createLiquidGlass} from './liquid-glass.js';
 function fixture(){
- const {document,window}=parseHTML('<html><body><main><section class="editor-card"><button>操作</button><label class="switch-row"><input type="checkbox"></label><input type="range" min="0" max="200" value="50"></section></main></body></html>');
+ const {document,window}=parseHTML('<html><body><main><section class="topbar"><button>操作</button><label class="switch-row"><input type="checkbox"></label><input type="range" min="0" max="200" value="50"></section></main></body></html>');
  let sequence=0;const frames=new Map();
  window.requestAnimationFrame=fn=>{frames.set(++sequence,fn);return sequence;};window.cancelAnimationFrame=id=>frames.delete(id);
  window.matchMedia=()=>({matches:false});
@@ -13,7 +13,7 @@ test('glass infrastructure and controls are removed when returning to the defaul
  const {document}=fixture(),engine=createLiquidGlass(document);
  assert.ok(document.querySelector('#liquid-refraction feDisplacementMap'));
  assert.equal(document.querySelectorAll('.ambient-wallpaper').length,1);
- assert.ok(document.querySelector('.editor-card > .liquid-refraction-edge'));
+ assert.ok(document.querySelector('.topbar > .liquid-refraction-edge'));
  assert.ok(document.querySelector('button.liquid-btn'));
  assert.ok(document.querySelector('input.liquid-toggle'));
  assert.equal(document.querySelector('input[type="range"]').style.getPropertyValue('--range-progress'),'25%');
@@ -24,7 +24,7 @@ test('glass infrastructure and controls are removed when returning to the defaul
 });
 test('newly rendered cards gain optics, while pointer work is coalesced and stops after disposal',()=>{
  const {document,window,flush}=fixture(),engine=createLiquidGlass(document);
- const card=document.createElement('section');card.className='editor-card';document.querySelector('main').replaceChildren(card);engine.sync();
+ const card=document.createElement('section');card.className='topbar';document.querySelector('main').replaceChildren(card);engine.sync();
  assert.ok(card.querySelector('.liquid-refraction-edge'));
  card.getBoundingClientRect=()=>({left:10,top:20});
  const move=(x,y)=>{const event=new window.Event('pointermove',{bubbles:true});Object.assign(event,{clientX:x,clientY:y,pointerType:'mouse'});card.dispatchEvent(event);};
@@ -48,7 +48,7 @@ test('segmented indicator follows the selected button and settles without an obs
 test('reduced motion skips pointer tracking and controls retain checked values',()=>{
  const {document,window,flush}=fixture();window.matchMedia=()=>({matches:true});
  const checkbox=document.querySelector('input[type="checkbox"]');checkbox.checked=true;
- const engine=createLiquidGlass(document),card=document.querySelector('.editor-card');
+ const engine=createLiquidGlass(document),card=document.querySelector('.topbar');
  const event=new window.Event('pointermove',{bubbles:true});Object.assign(event,{clientX:100,clientY:100,pointerType:'mouse'});card.dispatchEvent(event);flush();
  assert.equal(card.style.getPropertyValue('--x'),'');assert.equal(checkbox.checked,true);engine.dispose();assert.equal(checkbox.checked,true);
 });
