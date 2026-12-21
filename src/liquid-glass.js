@@ -1,5 +1,5 @@
 ﻿/* Optical chrome only: no accounts, requests, storage, or synthetic form changes. */
-const surfaces='.topbar,.school-nav,.settings-tabs,.format-toolbar,.create-options,.nav-more-panel,.form-dialog,.school-dialog,.sidebar-tooltip,.editor-card,.announcement-card,.homework-card,.record-card,.studio-document,.studio-panel,.table-scroll,.profile-preview,.theme-card,.login-card,.auth-card,.today-metric,.feedback-dialog,.glass-mode-panel,.segmented-control';
+const surfaces='.topbar,.school-nav,.settings-tabs,.format-toolbar,.create-options,.nav-more-panel,.form-dialog,.school-dialog,.sidebar-tooltip,.editor-card,.announcement-card,.homework-card,.record-card,.studio-document,.studio-panel,.table-scroll,.profile-preview,.theme-card,.login-card,.auth-card,.today-metric,.feedback-dialog,.glass-mode-panel,.segmented-control,.video-action-panel,.feedback-banner,.system-warning-notice,.summary-tile,.empty-state,.bulk-toolbar,.batch-toolbar';
 export function createLiquidGlass(doc){
  const win=doc.defaultView,owned=new Set(),additions=new Set(),ranges=new Set(),navs=new Set();
  let disposed=false,scanFrame=0,pointerFrame=0,pointer=null;
@@ -22,6 +22,7 @@ export function createLiquidGlass(doc){
   for(const entry of owned)if(!entry[0].isConnected)owned.delete(entry);
   for(const set of [additions,ranges,navs])for(const el of set)if(!el.isConnected){set.delete(el);resizeObserver?.unobserve(el);}
   for(const el of doc.querySelectorAll(surfaces)){
+   if(!win.getComputedStyle||win.getComputedStyle(el).position==='static')mark(el,'liquid-anchor');
    mark(el,'liquid-glass');
    if(!el.querySelector(':scope > .liquid-refraction-edge')){const edge=doc.createElement('span');edge.className='liquid-refraction-edge';edge.setAttribute('aria-hidden','true');el.append(edge);additions.add(edge);}
   }
