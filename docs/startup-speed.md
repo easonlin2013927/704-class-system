@@ -1,5 +1,7 @@
 # v0.56.1 啟動載入改善
 
+v0.56.2 追加移除無內容讀取的 JSON 標頭；公開設定／公告欄讀取不附加 Bearer token。Cookie 與私人請求的登入憑證仍保留，寫入仍附 JSON 標頭。符合一般讀取條件的跨網域請求可避免原本由多餘標頭觸發的預檢等待；帶 Bearer 的私人請求仍會正常預檢。公開端點的 401 不會清除私人登入狀態。[CORS 預檢條件](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS#simple_requests)。
+
 固定入口：https://easonlin2013927.github.io/704-class-system/
 
 本版只更新前端；正式 API 與 Cloudflare Worker 沿用 v0.56.0，不需要更動資料庫、寄件設定或登入驗證規則。

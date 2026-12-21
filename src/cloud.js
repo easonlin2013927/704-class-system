@@ -44,13 +44,13 @@ async function requestOnce(path, options = {}) {
   const {response,data} = await fetchApiResponse(config.url.replace(/\/$/, "") + path, {
       ...options,
       credentials: "include",
-      headers: { ...(token ? { Authorization: "Bearer " + token } : {}),
-        "Content-Type": "application/json", ...options.headers },
+      headers: { ...(token&&!path.startsWith('/public/') ? { Authorization: "Bearer " + token } : {}),
+        ...(options.body===undefined?{}:{"Content-Type": "application/json"}), ...options.headers },
       cache: "no-store",
     },{report:false});
   if(generation!==authGeneration&&!path.startsWith('/public/'))throw staleLogin();
   if (!response.ok) {
-    if(response.status===401&&!path.startsWith('/auth/email/')&&!['/login','/auth/firebase','/public/auth-config'].includes(path)){token=null;window.dispatchEvent(new Event("session-expired"));}
+    if(response.status===401&&!path.startsWith('/public/')&&!path.startsWith('/auth/email/')&&!['/login','/auth/firebase'].includes(path)){token=null;window.dispatchEvent(new Event("session-expired"));}
     if(data.code==="PASSWORD_CHANGE_REQUIRED")window.dispatchEvent(new Event("password-required"));
     throw Object.assign(new Error(data.message || "雲端操作失敗，請稍後重試。"),{code:data.code,status:response.status,retryAfter:data.retryAfter});
   }
