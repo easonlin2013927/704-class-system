@@ -98,6 +98,12 @@
 [data-style="liquid-glass"] :is(.create-options,.nav-more-panel){position:absolute}
 [data-style="liquid-glass"] :is(.form-dialog,.school-dialog,.feedback-dialog)::backdrop{-webkit-backdrop-filter:blur(12px)!important;backdrop-filter:blur(12px)!important}
 [data-style="liquid-glass"] :is(.school-empty,.today-item,.status-table td,.status-table th){background:transparent}
+[data-style="liquid-glass"] :is(input,select,textarea):focus{outline:0!important;box-shadow:inset 0 0 0 1.5px var(--accent),0 0 20px var(--accent-soft)!important}
+[data-style="liquid-glass"] input:is([type="checkbox"],[type="radio"]){border-radius:7px!important;box-shadow:var(--recess-shadow)!important}
+[data-style="liquid-glass"] input[type="radio"]{border-radius:50%!important}
+[data-style="liquid-glass"] .switch-row input[type="checkbox"]{border-radius:var(--radius-pill)!important}
+[data-style="liquid-glass"] input[type="range"]{min-height:36px;max-height:36px;border-radius:var(--radius-pill)!important;background:linear-gradient(to right,rgba(255,255,255,.88) var(--range-progress,0%),transparent var(--range-progress,0%)),var(--recess-bg)!important;box-shadow:var(--recess-shadow)!important}
+[data-style="liquid-glass"] :is(.editor-footer,.rich-editor-wrap,.profile-preview,.theme-preview){border:0!important}
 @media(max-width:920px){[data-style="liquid-glass"] .topbar{top:8px;margin:8px;width:calc(100% - 16px);padding-inline:12px}:root[data-style="liquid-glass"] #app>.school-nav{position:sticky;top:84px;left:auto;bottom:auto;margin:12px 16px;padding:8px 12px;width:calc(100% - 32px);height:auto;border-radius:26px!important}[data-style="liquid-glass"] :is(.settings-tabs,.glass-mode-panel .segmented-control){border-radius:22px!important}}
 @media(max-width:640px){[data-style="liquid-glass"] .glass-mode-panel{padding:18px}[data-style="liquid-glass"] .topbar :is(#open-accounts,#open-health,#open-settings){width:40px;min-width:40px;padding:10px!important;gap:0!important;font-size:0!important}[data-style="liquid-glass"] .wordmark>span{display:none}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){[data-style="liquid-glass"] .liquid-glass{background:var(--glass-fallback)!important}[data-style="liquid-glass"] .liquid-refraction-edge{display:none}}
