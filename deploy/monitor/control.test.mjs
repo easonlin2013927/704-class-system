@@ -47,10 +47,11 @@ test('backup success requires database and archive verification; failures and st
 });
 
 test('a planned window clears previously queued outage mail and daily delivery caps roll over',async()=>{
+ const now=Date.UTC(2026,11,22,23,55);
  let state;const config=initialConfig();for(let i=0;i<3;i++)state=recordChecks(state,bad,config,now+i*60000);
  assert.equal(state.queue.length,1);config.schedule={enabled:true,startsAt:new Date(now).toISOString(),endsAt:new Date(now+600000).toISOString(),reason:'維護'};
  state=recordChecks(state,bad,config,now+180000);assert.equal(state.queue.length,0);
  config.schedule.enabled=false;state=recordChecks(state,bad,config,now+700000);state.deliveryDay=new Date(now+700000).toISOString().slice(0,10);state.sentToday=20;
  let sent=0;await deliverNext(state,async()=>{sent++;return {accepted:true};},now+700000);assert.equal(sent,0);assert.equal(state.lastNotification.code,'SMTP_DAILY_LIMIT');
- await deliverNext(state,async()=>{sent++;return {accepted:true};},now+86400000);assert.equal(sent,1);assert.equal(state.sentToday,1);
+ await deliverNext(state,async()=>{sent++;return {accepted:true};},now+700000+86400000);assert.equal(sent,1);assert.equal(state.sentToday,1);
 });
