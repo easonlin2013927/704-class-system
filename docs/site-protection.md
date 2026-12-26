@@ -21,6 +21,10 @@
 - Release 及 Pages 上傳前均執行發布檔案檢查：禁止原始模組、測試、source
   maps 及私人目錄混入產物，同時確認四入口、公開頁、PWA 圖示及授權連結可用。
 - 未修改帳號權限、登入供應商、reCAPTCHA、後端資料或預設外觀。
+- 開發測試工具 `linkedom` 的 `htmlparser2` 以限定 override 更新至 11.0.0，
+  使用含修補的 `domutils` 4.1.2，排除舊版解析工具的拒絕服務風險。
+  override 只套用在 linkedom；需使用專案既定的 Node.js 22，並以完整測試
+  確認 DOM 相容性。CI 的根目錄 audit 改為同時掃描開發依賴。
 
 ## 仍存在的公開入口
 
@@ -62,3 +66,5 @@ Firebase 設定、壓縮程式碼或前端來源比對都不能代替伺服器�
 - [Google robots meta 與索引偏好](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
 - [Google robots.txt 的限制](https://developers.google.com/search/docs/crawling-indexing/robots/intro)
 - [Cloudflare AI 爬蟲政策](https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/)
+- [domutils 安全修補說明](https://github.com/advisories/GHSA-42h4-gpjh-8xhf)
+- [htmlparser2 11 的相容性變更](https://github.com/fb55/htmlparser2/releases/tag/v11.0.0)

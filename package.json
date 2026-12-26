@@ -19,5 +19,10 @@
     "@firebase/auth": "1.11.1",
     "dompurify": "^3.5.1"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "overrides": {
+    "linkedom": {
+      "htmlparser2": "11.0.0"
+    }
+  }
 }
