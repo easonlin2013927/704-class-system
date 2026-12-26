@@ -1,21 +1,17 @@
-# Security Policy
+# 安全性回報
 
-## Supported Versions
+請使用目前正式版本；舊版本不保證持續取得修補。版本及發布結果見
+[Releases](https://github.com/easonlin2013927/704-class-system/releases)。
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+發現漏洞，請寄至 **easonlin2013927@gmail.com**，提供受影響版本、發生時間、
+最小重現步驟與不含個資的影響描述。請勿將可利用漏洞、密碼、金鑰、登入
+憑證、學生資料或完整備份放在公開 Issue；系統的一鍵回報也不是漏洞私密通道。
+處理時間依問題及維護人力而異，不保證固定回覆期限。
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+僅在你擁有或已獲授權的帳號與資料範圍內確認問題；不要大量抓取、繞過權限、
+造成停機、修改他人資料或寄送測試郵件給他人。本說明不授予額外測試權限。
+善意、安全地通報問題不因專有授權而被禁止。
 
-## Reporting a Vulnerability
-
-Use this section to tell people how to report a vulnerability.
-
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+自有內容的使用規則見 [LICENSE](LICENSE)，第三方條款見 [NOTICE](NOTICE)。
+公開建置的檔案保護、GitHub 與爬蟲防護的限制見
+[網站保護說明](docs/site-protection.md)。

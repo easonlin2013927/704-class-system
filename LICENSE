@@ -1,0 +1,54 @@
+704 Class System — Proprietary / All Rights Reserved
+Copyright (c) 2026 easonlin2013927 and respective rights holders.
+Effective for this notice and subsequent project-owned releases: 2026-12-27.
+
+1. Scope
+This notice applies only to original software, documentation, artwork and other
+materials in this project to the extent the project rights holders own them.
+It is not an open-source license. No ownership of user-submitted content or
+third-party materials is claimed. See NOTICE and accompanying third-party terms.
+
+2. Authorized service use
+Authorized users may access the official deployed service for its intended
+classroom functions and make the temporary, browser and PWA copies necessary
+for that use. Authorized operators may maintain and back up their deployment.
+These permissions do not authorize a separate deployment or redistribution.
+
+3. Reserved rights
+Except as expressly permitted above, by applicable non-waivable law, by an
+applicable third-party license, or by prior written permission from the relevant
+rights holder, no permission is granted to reproduce, modify, distribute,
+sublicense, sell, republish or deploy project-owned materials, including
+substantial parts of its code or original visual assets. No permission is
+granted to collect those materials for AI/model training, fine-tuning or datasets,
+or to use them to produce or operate a copy or impersonation of this service.
+Public accessibility does not confer a general reuse license. Trademark or
+branding rights are not granted. Independent implementations, unprotectable
+ideas and legally permitted uses are not restricted by this notice.
+
+4. Existing rights and platform terms
+This notice does not revoke rights validly granted under a previous license,
+change third-party licenses, or override applicable law. While hosted publicly
+on GitHub, viewing and forking rights granted under GitHub's applicable terms
+remain available; they are not a general license to redistribute or deploy this
+project. Contributors retain rights in their contributions. Rights holders may
+grant separate permissions in writing.
+
+5. Security and reports
+Good-faith security reporting is welcome under SECURITY.md. Do not access other
+users' information, disrupt the service, or publish private data or credentials.
+This notice does not authorize security testing beyond access you already hold.
+
+6. Warranty
+To the extent permitted by applicable law, the materials are provided "AS IS",
+without warranties, and the rights holders disclaim liability for their use.
+Non-waivable rights and obligations remain unaffected.
+
+Permission and rights enquiries: easonlin2013927@gmail.com
+
+繁體中文摘要（以上英文條款為完整聲明）：
+本專案自有內容採專有、保留權利條款，不採開放原始碼授權。獲授權使用者可
+正常使用官方系統及其必要快取；未經相關權利人書面同意，不授權複製、修改、
+再發布、另行部署、使用品牌冒充官方，或將自有內容用於 AI 訓練及資料集。
+第三方套件、使用者上傳內容、既有有效授權、GitHub 平台條款及依法允許的
+使用不受本聲明取代。這是權利聲明，不是防止擷取、截圖或模仿的技術保證。

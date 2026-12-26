@@ -1,12 +1,13 @@
-# v0.57.3 設定分類列排版修正
+# v0.58.0 專有授權與公開資產保護
 
-- 設定入口分類改用獨立元件，移除對舊 sticky 分頁類別的依賴。
-- 明確限制實體 top、relative 及無 transform 的定位，保留分類列高度與標題間距。
-- 保留 Liquid Glass 單一選取指示器、分類事件及各角色可見性。
-- 新增實際分類 HTML 與完整建置 CSS 的排版契約檢查；測試不等同於瀏覽器視覺驗收。
+- 自有內容明確採專有、保留權利條款；第三方、使用者內容及既有有效權利保留。
+- Pages 只發布運作資產白名單，不再發布原始 JavaScript、測試及原始樣式；關閉 source maps。
+- 公開授權與第三方說明，服務條款提供固定連結，建置產物加入權利提示。
+- HTML 加入搜尋索引偏好；Release 與 Pages 部署前自動檢查公開檔案及必要資源。
 
-僅更新前端，API 沿用 v0.57.0、Worker 沿用 v0.56.0。Chrome 畫面驗收連線仍受桌面程式網路政策阻擋。
+儲存庫與歷史 Release 仍公開；未啟用前端 Cloudflare 爬蟲封鎖，不能保證防止複製或截圖。
+相關相依條件與剩餘風險見 [網站保護說明](https://github.com/easonlin2013927/704-class-system/blob/main/docs/site-protection.md)。
 
-[修正與驗證限制](https://github.com/easonlin2013927/704-class-system/blob/main/docs/liquid-glass.md)
+僅更新前端及專案文件，API 沿用 v0.57.0、Worker 沿用 v0.56.0。
 
 固定入口：https://easonlin2013927.github.io/704-class-system/

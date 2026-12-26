@@ -31,7 +31,7 @@ jobs:
       - name: Install build dependencies
         run: npm ci
       - name: Build
-        run: npm run build
+        run: npm run build && node --test scripts/portal-build.test.mjs scripts/system-fallback.test.mjs scripts/settings-layout.test.mjs scripts/site-protection.test.mjs
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

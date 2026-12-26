@@ -1,3 +1,7 @@
+## 2026-12-27 · v0.58.0 專有授權與公開資產保護
+
+新增自有內容保留權利聲明與第三方說明；Pages 以運作資產白名單取代整個 src 複製。公開頁加入搜尋偏好，部署前檢查原始碼、測試、source maps、PWA 與公開頁依賴。公開 repo／Release 仍可存取；前端 Cloudflare 封鎖尚未啟用，詳見 docs/site-protection.md。
+
 ## v0.57.3（2026-12-22）
 
 針對設定分類仍遮住標題的回報，將入口設定分類由通用 settings-tabs 隔離為 settings-categories，獨立樣式明確約束 position、實體 top、transform 與文件流間距。Liquid Glass 引擎納入新分類列並保留單一選取指示器。新增完整建置 CSS 與角色可見性測試，不再僅用原始碼是否含有 inset 重設作為驗證。前端更新，API 與 Worker 不變。

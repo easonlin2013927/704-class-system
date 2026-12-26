@@ -1,0 +1,22 @@
+704 Class System — Ownership and Third-Party Notices
+
+Original project-owned materials: see LICENSE (proprietary; all rights reserved).
+This notice does not relicense dependencies, user submissions, provider logos,
+or third-party contributions. Trademarks remain with their respective owners.
+
+Runtime dependencies and assets include:
+- DOMPurify: Apache-2.0 OR MPL-2.0; full terms in vendor/DOMPurify-LICENSE in the
+  published website and node_modules/dompurify/LICENSE in a dependency install.
+- Firebase JavaScript SDK: Apache-2.0 with the included protobuf BSD-3-Clause
+  notice; docs/Firebase-LICENSE.txt, published as vendor/Firebase-LICENSE.txt.
+  Bundled legal comments remain with the bundles.
+- GitHub Octicons assets: MIT; docs/GitHub-Octicons-LICENSE.txt, published as
+  vendor/GitHub-Octicons-LICENSE.txt.
+- Google, GitHub and Microsoft names and logos identify login providers and do
+  not imply ownership, endorsement or a grant of their trademark rights.
+
+Other development/server dependencies retain the licenses accompanying their
+installed packages. Consult package-lock.json and server/package-lock.json for
+the actual dependency versions; this summary is not a replacement for their
+full license terms. Visual research and attribution are documented in
+docs/ui-sources.md. User-uploaded content remains with its respective owners.
