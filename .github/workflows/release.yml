@@ -83,6 +83,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.58.0 >/dev/null 2>&1; then
-            gh release create v0.58.0 --target "$GITHUB_SHA" --title "v0.58.0 專有授權與公開資產保護" --notes-file deploy/RELEASE.md 704-source.tar
+          if ! gh release view v0.58.1 >/dev/null 2>&1; then
+            gh release create v0.58.1 --target "$GITHUB_SHA" --title "v0.58.1 原始碼 AI 意願標示" --notes-file deploy/RELEASE.md 704-source.tar
           fi
