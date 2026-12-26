@@ -180,7 +180,7 @@ export const cloud = {
   },
   logout() {
     const previous=token;loginController?.abort();loginController=null;authGeneration++;token=null;reads.invalidate();
-    if(previous)logoutPending=request('/logout',{method:'POST',headers:{Authorization:'Bearer '+previous}}).catch(()=>{});
+    logoutPending=request('/logout',{method:'POST',...(previous?{headers:{Authorization:'Bearer '+previous}}:{})}).catch(()=>{});
     return logoutPending;
   },
   async changePassword(value){const result=await request("/account/password",{method:"POST",body:JSON.stringify(value)});token=result.token;return result.profile;},

@@ -1,12 +1,14 @@
-# v0.58.1 原始碼 AI 意願標示
+# v0.59.0 登出工作階段修正與登入防護
 
-- 所有正式 HTML 頁面原始碼加入中英雙語 `704-AI-PREFERENCE` 註解。
-- 請 AI 不要進入、擷取、分析、複製或用於訓練；不會顯示在介面上。
-- 只是意願標示，不具技術阻擋作用，不保證 AI 遵守，不增加驗證或追蹤。
+- 修正 Cookie 恢復登入後登出未撤銷伺服器工作階段的問題。
+- 所有登出均發出撤銷請求，新登入等待撤銷完成，保留既有身分切換防護。
+- 未知帳號使用同一個受限密碼驗證佇列，降低回應時間探測帳號的風險。
+- JSON 請求依位元組限制大小，合併後解碼 UTF-8；保留原有 400／413 與 256 KiB 上限。
+- 驗證與正式 API 容器移除 Linux capabilities，啟用 no-new-privileges，並在 CI 檢查實際程序限制。
 
 儲存庫與歷史 Release 仍公開；未啟用前端 Cloudflare 爬蟲封鎖，不能保證防止複製或截圖。
-相關相依條件與剩餘風險見 [網站保護說明](https://github.com/easonlin2013927/704-class-system/blob/main/docs/site-protection.md)。
+帳號與介面測試範圍見 [安全補強說明](https://github.com/easonlin2013927/704-class-system/blob/main/docs/security-hardening.md)。
 
-僅更新前端及專案文件，API 沿用 v0.57.0、Worker 沿用 v0.56.0。
+更新前端與 API 至 v0.59.0，Worker 沿用 v0.56.0。
 
 固定入口：https://easonlin2013927.github.io/704-class-system/

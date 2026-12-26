@@ -54,7 +54,7 @@ if ! grep -q '^FIREBASE_API_KEY=.' "$ENV_FILE"; then
   ' >> "$ENV_FILE"
 fi
 docker build -t "$IMAGE" "$RELEASE_DIR/server"
-docker create --name "$TEST" --network "$VALIDATION_NETWORK" --restart no \
+docker create --name "$TEST" --network "$VALIDATION_NETWORK" --restart no --cap-drop ALL --security-opt no-new-privileges \
   --env-file "$VALIDATION_ENV_FILE" --env MAIL_DELIVERY_DISABLED=true --env AGENTMAIL_API_KEY= --env BREVO_SMTP_KEY= --env MAIL_GMAIL_USER= --env MAIL_GMAIL_APP_PASSWORD= \
   --env CHAT_UPLOAD_DIR=/data/chat-files --mount 'type=volume,destination=/data/chat-files' "$IMAGE"
 trap 'docker rm -fv "$TEST" >/dev/null 2>&1 || true; rm -rf -- "$RELEASE_DIR"' EXIT
@@ -118,7 +118,7 @@ rollback() {
   docker start api704
   echo 'DEPLOY_FAILED: previous API restored'
 }
-if docker create --name api704 --network "$DB_NETWORK" --restart unless-stopped \
+if docker create --name api704 --network "$DB_NETWORK" --restart unless-stopped --cap-drop ALL --security-opt no-new-privileges \
   -p 127.0.0.1:7040:7040 --env-file "$ENV_FILE" \
   --mount "type=bind,source=$UPLOAD_STORAGE_HOST,destination=/data/chat-files" "$IMAGE" && docker start api704 && ready 7040 && today_ready api704; then
   echo "DEPLOY_OK $TAG; BACKUP=$BACKUP"

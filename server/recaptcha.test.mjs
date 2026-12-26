@@ -96,7 +96,7 @@ test('Google service, transport, timeout and JSON failures fail closed',async()=
 
 const serverSource=await readFile(new URL('./index.mjs',import.meta.url),'utf8');
 const handlerSource=serverSource.slice(serverSource.indexOf('const server = createServer('),serverSource.indexOf('server.requestTimeout='))+'\nserver;';
-function routeFixture(captcha,maintenance={assertAccess:async()=>{}},role='student'){
+function routeFixture(captcha,maintenance={assertAccess:async()=>{}},role='student',exists=true){
  const events=[],account={id:'account_1',role,password_hash:'hash'};
  const handler=runInNewContext(handlerSource,{
   createServer:callback=>callback,URL,console,AbortController,portalAcceptsRole,origin:'https://app.example',body:async req=>req.data,
@@ -109,8 +109,9 @@ function routeFixture(captcha,maintenance={assertAccess:async()=>{}},role='stude
   recaptcha:{config:()=>captcha.config(),verify:async token=>{events.push('captcha');await captcha.verify(token);}},
   firebaseAuth:{config:()=>({firebase:{enabled:true}}),login:async()=>{events.push('firebase');return {account};},validateLocal:async()=>{}},
   permissionsFor:async()=>({}),
-  db:{query:async sql=>{events.push(sql.startsWith('select')?'account':'session');return {rows:[account]};}},
+  db:{query:async sql=>{events.push(sql.startsWith('select')?'account':'session');return {rows:exists?[account]:[]};}},
   verify:async()=>{events.push('password');return true;},limitLogin:async()=>{},loginSource:()=> 'fixture',
+  verifyLoginPassword:async()=>{events.push('password');return true;},
   maintenance,
   randomBytes:()=>({toString:()=> 'session-token'}),digest:value=>value,profile:value=>({id:value.id}),serveProfileFile:async()=>false
  });
@@ -128,6 +129,12 @@ test('both login routes reject proof before password, Firebase or session work',
   assert.equal((await request(path)).status,400);
   assert.deepEqual(events,['captcha']);
  }
+});
+
+test('an unknown account still performs password work after proof and cannot create a session',async()=>{
+ const {request,events}=routeFixture(fixture().captcha,undefined,'student',false);
+ assert.equal((await request('/login')).status,401);
+ assert.deepEqual(events,['captcha','account','password']);
 });
 
 test('both login routes require successful proof before creating session',async()=>{

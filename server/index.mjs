@@ -7,6 +7,8 @@ import {createLoginAdmission} from './login-admission.mjs';
 import {createLoginObservability} from './login-observability.mjs';
 import {commitLoginSession,runLoginRequest,loginCancelled} from './login-session.mjs';
 import {portalAcceptsRole} from './login-portals.mjs';
+import {createLoginPasswordCheck} from './login-password.mjs';
+import {readJsonBody as body} from './request-body.mjs';
 import { createServer } from "node:http";
 import { hostname, platform, arch, cpus, totalmem, freemem, uptime } from "node:os";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -37,6 +39,7 @@ const classroom=createClassroom(db);
 const maintenance=createMaintenance(db);
 const loginAdmission=createLoginAdmission();
 const passwordAdmission=createLoginAdmission({maxActive:2,maxQueued:16,maxWaitMs:10000});
+const verifyLoginPassword=createLoginPasswordCheck();
 const loginMetrics=createLoginObservability();
 async function assertLoginAccess(role,signal){
  if(signal?.aborted)throw loginCancelled(signal);
@@ -65,10 +68,6 @@ async function visibleAnnouncement(client,id,user,lock=""){
  const row=(await client.query("select * from announcements704 where id=$1"+lock,[id])).rows[0];
  if(!row)fail(404,"找不到公告");
  if(user.role==="student"&&!user.permissions?.publish&&(!["學生","全部人員","全校學生","七年級","八年級","九年級"].includes(row.audience)||row.workflow_status!=="published"||(row.publish_at&&new Date(row.publish_at)>new Date())||(row.expires_at&&new Date(row.expires_at)<=new Date())))fail(404,"找不到公告");return row;
-}
-async function body(req) {
- let data = ""; for await (const chunk of req) { data += chunk; if (Buffer.byteLength(data) > 262144) throw Object.assign(new Error("內容過長"),{status:413}); }
- try { return JSON.parse(data); } catch { throw Object.assign(new Error("JSON 格式錯誤"),{status:400}); }
 }
 function fail(status, message, code) { throw Object.assign(new Error(message),{status,code}); }
 await migrate();
@@ -159,7 +158,8 @@ const server = createServer(async (req,res) => {
  await loginMetrics.span('captcha',()=>recaptcha.verify(data?.captchaToken,signal));
 
  const account = (await db.query("select * from accounts704 where email=$1",[email])).rows[0];
- if (!account || !await passwordAdmission.run(()=>loginMetrics.span('password-work',()=>verify(data.password,account.password_hash)),{signal})) {
+ const validPassword=await passwordAdmission.run(()=>loginMetrics.span('password-work',()=>verifyLoginPassword(data.password,account?.password_hash)),{signal});
+ if (!account || !validPassword) {
 
  fail(401,"帳號或密碼錯誤");
  }
