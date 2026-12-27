@@ -20,7 +20,7 @@ cloudflared 直接運行在同一台主機時適用下列步驟。系統提供�
 - UPLOAD_STORAGE_HOST：設定為 1.8 TB 硬碟上的絕對目錄，例如 `/mnt/class-storage/704-uploads`。聊天室檔案、公告附件、頭像與桌布都會存放於此；請先建立目錄並確認 Docker 有讀寫權限。
 - CHAT_UPLOAD_DIR：容器內保持 `/data/chat-files`，不需更改。
 
-不要使用資料庫超級使用者。專用帳號必須能在專用資料庫的 public schema 建表，不能授予其他資料庫管理權限。不要執行舊 supabase/schema.sql。
+不要使用資料庫超級使用者。專用帳號必須能在專用資料庫的 public schema 建表，不能授予其他資料庫管理權限。現行資料表由 API 遷移程式管理；舊版 Supabase 初始化腳本已移除，不能將舊流程套用到正式資料庫。
 
 ## 3. 啟動
 

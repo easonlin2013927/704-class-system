@@ -83,6 +83,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v0.59.0 >/dev/null 2>&1; then
-            gh release create v0.59.0 --target "$GITHUB_SHA" --title "v0.59.0 登出工作階段修正與登入防護" --notes-file deploy/RELEASE.md 704-source.tar
+          if ! gh release view v0.59.1 >/dev/null 2>&1; then
+            gh release create v0.59.1 --target "$GITHUB_SHA" --title "v0.59.1 文件整理與無用檔案清理" --notes-file deploy/RELEASE.md 704-source.tar
           fi

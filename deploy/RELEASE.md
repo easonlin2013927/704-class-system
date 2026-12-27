@@ -1,14 +1,13 @@
-# v0.59.0 登出工作階段修正與登入防護
+# v0.59.1 文件整理與無用檔案清理
 
-- 修正 Cookie 恢復登入後登出未撤銷伺服器工作階段的問題。
-- 所有登出均發出撤銷請求，新登入等待撤銷完成，保留既有身分切換防護。
-- 未知帳號使用同一個受限密碼驗證佇列，降低回應時間探測帳號的風險。
-- JSON 請求依位元組限制大小，合併後解碼 UTF-8；保留原有 400／413 與 256 KiB 上限。
-- 驗證與正式 API 容器移除 Linux capabilities，啟用 no-new-privileges，並在 CI 檢查實際程序限制。
+- README 回歸專案介紹、使用、文件及維護入口；版本變更保留於 log.md 與 Releases。
+- 刪除已停用的 Supabase 初始化 SQL，管理員文件改為現行 PostgreSQL／Node.js 部署流程。
+- 正式建置移除重複的 DOMPurify 原始模組與不必要的 import map，保留打包功能、開發預覽與第三方授權。
+- 清理本機產生的舊截圖、測試紀錄與簡報中間檔；保留已驗證的專案外復原副本。
+- 保留仍有引用的程式、測試、部署工具、正式簡報、規格、記憶及使用者原始報告。
 
-儲存庫與歷史 Release 仍公開；未啟用前端 Cloudflare 爬蟲封鎖，不能保證防止複製或截圖。
-帳號與介面測試範圍見 [安全補強說明](https://github.com/easonlin2013927/704-class-system/blob/main/docs/security-hardening.md)。
+使用及維護入口見 [README](https://github.com/easonlin2013927/704-class-system/blob/main/README.md)。
 
-更新前端與 API 至 v0.59.0，Worker 沿用 v0.56.0。
+僅更新前端與文件；API 沿用 v0.59.0，Worker 沿用 v0.56.0。
 
 固定入口：https://easonlin2013927.github.io/704-class-system/

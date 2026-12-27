@@ -35,7 +35,6 @@ await mkdir("dist/src", { recursive: true });
 await mkdir("dist/assets", { recursive: true });
 await mkdir("dist/downloads", { recursive: true });
 await mkdir("dist/vendor", { recursive: true });
-await cp("node_modules/dompurify/dist/purify.es.mjs", "dist/vendor/dompurify.js");
 await cp("node_modules/dompurify/LICENSE", "dist/vendor/DOMPurify-LICENSE");
 await cp('docs/Firebase-LICENSE.txt','dist/vendor/Firebase-LICENSE.txt');
 await cp('docs/GitHub-Octicons-LICENSE.txt','dist/vendor/GitHub-Octicons-LICENSE.txt');
@@ -89,6 +88,7 @@ html=html.replace('<!-- APP_MODULE_PRELOADS -->',eager.map(path=>`<link rel="mod
 const bootGuard=await build({entryPoints:[resolve('src/boot-guard.js')],bundle:true,format:'iife',minify:true,target:['es2022'],write:false,define:{__APP_VERSION__:JSON.stringify(version)}});
 html=html.replace('<!-- SYSTEM_BOOT_GUARD -->',`<script>${bootGuard.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')}</script>`);
 html = html
+  .replace(/\s*<script type="importmap">[\s\S]*?<\/script>/g, "")
   .replace(/^\s*<link rel="modulepreload"[^>]+href="\.\/src\/[^>]+>\s*$/gm, "")
   .replace(/^\s*<link rel="stylesheet"[^>]+>\s*$/gm, "")
   .replace(

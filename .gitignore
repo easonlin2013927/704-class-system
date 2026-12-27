@@ -3,11 +3,13 @@ node_modules/
 dist/
 .DS_Store
 *.log
+*.log.taste-skill
 .taste-skill/
 shots/
 .deck-build/
 .playwright-cli/
 .tmp-*.png
+.docx-review-original-*/
 .env
 .env.*
 !.env.example

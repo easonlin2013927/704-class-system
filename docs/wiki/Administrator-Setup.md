@@ -1,59 +1,42 @@
 # 管理員設定與維護
 
-> 自架版本 0.2.0 起，請依照 [1Panel 部署手冊](../../deploy/README.md) 使用自架 PostgreSQL 與 Node.js API。以下 Supabase 步驟為舊版本，不適用目前前端。不要執行 supabase/schema.sql；新 API 自動建立帶有 704 後綴的專用資料表。
+目前系統使用自架 PostgreSQL、Node.js API、Cloudflare Worker 與 GitHub Pages。
+資料表由 API 遷移程式管理，不使用舊版 Supabase 帳號與初始化流程。
 
-## 必要服務
+## 建立環境
 
-GitHub Pages 提供靜態前端，Supabase 提供帳號驗證與 PostgreSQL 資料庫。尚未連接 Supabase 前，網站不能登入或發布。GitHub repository 不是公告資料庫。
+1. 依 [主機部署手冊](https://github.com/easonlin2013927/704-class-system/blob/main/deploy/README.md) 準備專用資料庫、資料庫使用者、Docker 網路與持久化上傳目錄。
+2. 主機端依 `deploy/.env.example` 設定環境變數。資料庫密碼、寄信金鑰及其他私密資訊不可放入前端、Git 或公開紀錄。
+3. 依 [Worker 維護說明](https://github.com/easonlin2013927/704-class-system/blob/main/deploy/worker/README.md) 設定 API 代理；前端的 `src/config.js` 只放公開 API 網址。
+4. 執行健康檢查，確認資料庫連線及上傳目錄可寫，再建立與配發系統帳號。
+5. 依 [維護手冊](Maintenance-Guide.md) 及 [登入綁定說明](Account-Login.md) 驗收角色權限與選用登入提供商。
 
-## 建立資料庫
+不能以 GitHub repository 或瀏覽器本地儲存代替資料庫，也不要把舊版初始化 SQL 套用到現有資料庫。
 
-1. 建立自己的 Supabase 專案，妥善保管資料庫密碼。
-2. 在 SQL Editor 執行 repository 的 supabase/schema.sql，一個全新專案只執行一次。
-3. 在 Authentication 建立學生與教師的電子郵件帳號，依管理需求確認郵件。
-4. 取得 Auth 使用者 UUID，在 SQL Editor 登錄角色：
+## 前端發布與 API 升級
 
-```sql
-insert into public.profiles (id, display_name, role)
-values ('使用者UUID', '顯示名稱', 'student');
--- 教師的 role 請填 teacher，角色只能由管理員設定。
-```
+前端使用 Node.js 22 建置，正式站只發布 `dist/`。推送主分支後，應確認 GitHub Actions、Pages 與 Release 結果，而不是只確認推送成功。
 
-5. 將 Project URL 及公開 publishable／anon key 填入 src/config.js。切勿放入 service_role、secret key 或資料庫密碼。
-6. 關閉不需要的公開自行註冊。學生與教師依管理員配發帳號登入。
-7. 建置部署後，用實際教師與學生帳號完成驗收。
+API 升級前須有完整資料庫備份、附件備份與隔離還原驗證；使用指定版本的簽章來源與提交執行更新腳本，保留失敗還原能力。具體參數與必要環境設定以 [主機部署手冊](https://github.com/easonlin2013927/704-class-system/blob/main/deploy/README.md) 及該次 Release 為準。
 
-RLS 由資料庫強制執行。profiles 僅允許使用者讀取自己的角色，禁止前端自行建立或升級權限。公告讀取限有 profile 的帳號，寫入限 teacher。完整規則見 SQL 原始檔。官方參考：https://supabase.com/docs/guides/database/postgres/row-level-security
+私人儲存庫的 Pages、Wiki 與下載入口可用性依帳號方案而定。改變可見性前，先安排這些入口及問題回報的去向，避免服務中斷。
 
-## GitHub Pages 部署
+## 帳號、檢修與寄件
 
-使用 Node.js 22，執行 npm run check 與 npm run build。將 main 推送 GitHub 後，在 Settings → Pages 選擇 GitHub Actions。部署 workflow 會上傳 dist。
+- 帳號及角色由管理員配發，前端入口不能授予權限。
+- Google、GitHub、Microsoft 登入必須在系統帳密登入後主動綁定；不能只憑信箱相同配對。
+- [檢修模式](https://github.com/easonlin2013927/704-class-system/blob/main/docs/maintenance-mode.md) 啟用時，只有管理員可以登入與處理系統設定。
+- 電子郵件依 [通知設定](https://github.com/easonlin2013927/704-class-system/blob/main/docs/email-notifications.md) 與 [寄件診斷](Mail-Delivery-Diagnostics.md) 處理；寄件服務接受不代表收件人已收到。
+- 不要將測試信、備份還原或批量修改當成純粹的畫面測試。
 
-私人 repository 的 Pages 與 Wiki 可用性依帳號方案而定。不要為部署擅自公開含私人資訊的 repository；由擁有者選擇適合方案或其他託管方式。
+## 備份與驗收
 
-## Wiki 發布
+使用 [完整備份與還原](Local-Backup-and-Restore.md) 保存資料庫與附件，並確認實際可還原。外部監測及異地備份依 [維運設定](Operations-and-Backups.md) 另行配置，不因發布版本就視為已啟用。
 
-docs/wiki 保留 Wiki 全部來源，README 直接連結這些可用文件。若 repository 已啟用原生 Wiki，先在 GitHub Wiki 建立第一頁，再將此資料夾的 Markdown 同步至獨立的 704-class-system.wiki.git repository。原生 Wiki 與主 repository 是兩個獨立 Git repository，主分支 commit 不會自動建立 Wiki 頁面。
+正式驗收至少包含：四角色入口與權限、重新開啟後的登入恢復、登出撤銷、公告與附件、通知規則、備份還原，以及檢修期間的管理員存取。測試帳號與測試資料完成後必須清理。
 
-## 正式上線驗收
+## 文件與安全問題
 
-- 教師新增公告，學生在另一裝置登入後能閱讀。
-- 教師修改與取消置頂後，學生重新登入看到更新。
-- 學生直接透過 API 嘗試新增、修改、刪除皆遭拒絕。
-- 未登入與沒有 profile 的帳號不能讀取公告。
-- 清除瀏覽器資料後，重新登入仍讀得到雲端公告。
-- 教師刪除後，學生重新登入不再看到該公告。
-- 修改日期、切換月份或再次部署不會移除公告。
-- 驗證資料庫備份能還原後，再投入正式使用。
+`docs/wiki/` 是文件來源；GitHub 原生 Wiki 為獨立 Git repository，主分支推送不會自動同步 Wiki。更新文件時須確認兩邊的發布範圍。
 
-## 備份、復原與服務維護
-
-定期匯出資料庫並保存在受控位置，保留 schema、profiles 與 announcements。依 Supabase 方案評估備份與恢復功能，不假設免費方案自動具備所有備份保障。定期演練復原；刪除資料前先備份。
-
-設定沒有到期自動刪除規則，但外部服務的持續可用性與保留政策仍由管理員維護。勿刪除 Supabase 專案或將部署腳本改為重建正式資料庫。
-
-## 已知邊界
-
-登入只保留在記憶體，重新整理需登入；沒有自動更新、即時通知、草稿、附件、版本紀錄或回收桶。教師共同管理所有公告。若新增其他頁面或區塊，也必須建立雲端資料表及 RLS，不能僅將狀態存在前端。
-
-GitHub Wiki 的學生／教師文件分開是導覽分類，不是文件權限隔離。知道網址且有 repository 閱讀權限的人仍可閱讀其他文件；實際操作權限由資料庫保護。
+Wiki 分類不是權限隔離；資料存取由伺服器身分及權限控制。安全問題依 [安全回報方式](https://github.com/easonlin2013927/704-class-system/blob/main/SECURITY.md) 私下通報，不在公開 Issue 張貼憑證或個資。
